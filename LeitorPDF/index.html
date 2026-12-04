@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#202124">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<title>Leitor PDF</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:#303134;color:#eee;font-family:system-ui,sans-serif;overscroll-behavior:none}
+#bar{position:fixed;top:0;left:0;right:0;z-index:10;display:flex;gap:6px;align-items:center;padding:6px 8px;background:#202124;overflow-x:auto;box-shadow:0 2px 6px #0008}
+#bar button,#bar label.b{flex:none;min-width:44px;height:44px;border:0;border-radius:10px;background:#3c4043;color:#eee;font-size:20px;display:flex;align-items:center;justify-content:center;padding:0 10px;cursor:pointer}
+#bar button.on{background:#8ab4f8;color:#202124}
+#bar button:disabled{opacity:.35}
+#bar input[type=color]{width:36px;height:36px;border:0;background:none;padding:0;flex:none}
+#bar input[type=range]{width:80px;flex:none}
+.sep{width:1px;height:28px;background:#555;flex:none}
+#pg{flex:none;font-size:14px;min-width:60px;text-align:center}
+#view{position:absolute;top:56px;bottom:0;left:0;right:0;overflow:auto;padding:8px 0 40px;-webkit-overflow-scrolling:touch}
+.page{position:relative;margin:0 auto 10px;background:#fff;box-shadow:0 1px 6px #000a}
+.page canvas{display:block;position:absolute;top:0;left:0;width:100%;height:100%}
+.page canvas.ink{touch-action:none}
+body.tool .page canvas.ink{touch-action:none}
+#empty{text-align:center;margin-top:20vh;padding:20px}
+#empty h1{font-size:22px}
+#empty .big{display:inline-block;margin-top:12px;padding:14px 24px;background:#8ab4f8;color:#202124;border-radius:12px;font-weight:600;font-size:18px;cursor:pointer}
+#toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#000c;padding:10px 16px;border-radius:20px;opacity:0;transition:.3s;pointer-events:none;z-index:20}
+#toast.s{opacity:1}
+</style>
+</head>
+<body>
+<div id="bar">
+  <label class="b" title="Abrir PDF">📂<input id="file" type="file" accept="application/pdf" hidden></label>
+  <div class="sep"></div>
+  <button id="t-view" class="on" title="Ler / rolar">👆</button>
+  <button id="t-pen" title="Caneta">✏️</button>
+  <button id="t-hl" title="Marca-texto">🖍️</button>
+  <button id="t-er" title="Borracha">🧽</button>
+  <input id="color" type="color" value="#d32f2f" title="Cor">
+  <input id="size" type="range" min="1" max="30" value="3" title="Espessura">
+  <div class="sep"></div>
+  <button id="undo" title="Desfazer" disabled>↩️</button>
+  <button id="redo" title="Refazer" disabled>↪️</button>
+  <div class="sep"></div>
+  <button id="zout">➖</button><span id="pg">–</span><button id="zin">➕</button>
+  <div class="sep"></div>
+  <button id="save" title="Salvar PDF anotado" disabled>💾</button>
+</div>
+<div id="view">
+  <div id="empty"><h1>📄 Leitor PDF</h1><p>Grátis, funciona offline.<br>Use a S Pen para escrever e marcar o texto.</p>
+  <label class="big">Abrir PDF<input id="file2" type="file" accept="application/pdf" hidden></label></div>
+</div>
+<div id="toast"></div>
+<script src="lib/pdf-lib.min.js"></script>
+<script type="module">
+import * as pdfjs from './lib/pdf.min.mjs';
+pdfjs.GlobalWorkerOptions.workerSrc='./lib/pdf.worker.min.mjs';
+const $=id=>document.getElementById(id);
+const view=$('view');
+let pdf=null,bytes=null,name='documento.pdf',zoom=1,tool='view',pages=[];
+const strokes={}; // pageNum -> [{t:'pen'|'hl',c,w,pts:[[x,y]...]}] coords normalizadas (0..1)
+const hist=[],redoS=[]; // ações: {k:'add'|'del',n,s,i}
+
+function toast(m){const t=$('toast');t.textContent=m;t.classList.add('s');setTimeout(()=>t.classList.remove('s'),2200)}
+function setTool(t){tool=t;for(const k of ['view','pen','hl','er'])$('t-'+k).classList.toggle('on',k===t);
+  document.querySelectorAll('canvas.ink').forEach(c=>c.style.pointerEvents=t==='view'?'none':'auto')}
+for(const k of ['view','pen','hl','er'])$('t-'+k).onclick=()=>setTool(k);
+
+async function openFile(f){
+  if(!f)return;
+  bytes=new Uint8Array(await f.arrayBuffer());name=f.name;
+  try{pdf=await pdfjs.getDocument({data:bytes.slice()}).promise}catch(e){toast('Não foi possível abrir o PDF');return}
+  for(const k in strokes)delete strokes[k];hist.length=0;redoS.length=0;upd();
+  $('save').disabled=false;zoom=1;await build();setTool('view');
+}
+$('file').onchange=e=>openFile(e.target.files[0]);
+$('file2').onchange=e=>openFile(e.target.files[0]);
+if('launchQueue' in window)launchQueue.setConsumer(async p=>{if(p.files.length)openFile(await p.files[0].getFile())});
+
+async function build(){
+  view.innerHTML='';pages=[];
+  const w0=view.clientWidth*zoom;
+  for(let n=1;n<=pdf.numPages;n++){
+    const pg=await pdf.getPage(n);
+    const v1=pg.getViewport({scale:1});
+    const cssW=w0,cssH=w0*v1.height/v1.width;
+    const d=document.createElement('div');d.className='page';d.style.width=cssW+'px';d.style.height=cssH+'px';d.dataset.n=n;
+    const c=document.createElement('canvas'),ink=document.createElement('canvas');ink.className='ink';
+    d.append(c,ink);view.append(d);
+    pages.push({n,pg,d,c,ink,cssW,cssH,done:false});
+    ink.style.pointerEvents=tool==='view'?'none':'auto';
+    bindInk(pages[n-1]);
+  }
+  io.disconnect();pages.forEach(p=>io.observe(p.d));
+  pg_update();
+}
+const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting)render(pages[e.target.dataset.n-1])}),{root:view,rootMargin:'600px'});
+async function render(p){
+  if(p.done)return;p.done=true;
+  const dpr=Math.min(devicePixelRatio||1,3);
+  const vp=p.pg.getViewport({scale:p.cssW/p.pg.getViewport({scale:1}).width*dpr});
+  p.c.width=p.ink.width=vp.width;p.c.height=p.ink.height=vp.height;
+  await p.pg.render({canvasContext:p.c.getContext('2d'),viewport:vp}).promise;
+  redraw(p);
+}
+function redraw(p){
+  const x=p.ink.getContext('2d');x.clearRect(0,0,p.ink.width,p.ink.height);
+  for(const s of strokes[p.n]||[])drawStroke(x,s,p.ink.width);
+}
+function drawStroke(x,s,W){
+  if(!s.pts.length)return;
+  x.save();x.lineCap=x.lineJoin='round';x.strokeStyle=s.c;x.lineWidth=s.w*W;
+  if(s.t==='hl'){x.globalAlpha=.4;x.globalCompositeOperation='multiply'}
+  x.beginPath();x.moveTo(s.pts[0][0]*W,s.pts[0][1]*W);
+  if(s.pts.length===1)x.lineTo(s.pts[0][0]*W+.1,s.pts[0][1]*W);
+  for(const q of s.pts.slice(1))x.lineTo(q[0]*W,q[1]*W);
+  x.stroke();x.restore();
+}
+function bindInk(p){
+  const el=p.ink;let cur=null,erasing=false;
+  const pos=e=>{const r=el.getBoundingClientRect();return[(e.clientX-r.left)/r.width,(e.clientY-r.top)/r.width]}; // x e y normalizados pela largura
+  el.addEventListener('pointerdown',e=>{
+    if(tool==='view')return;
+    // dedo para rolar, S Pen/mouse para desenhar
+    if(e.pointerType==='touch')return;
+    el.setPointerCapture(e.pointerId);
+    if(tool==='er'){erasing=true;erase(p,pos(e));return}
+    const w=(tool==='hl'?Math.max(+$('size').value*3,14):+$('size').value)/p.cssW;
+    cur={t:tool,c:$('color').value,w,pts:[pos(e)]};
+    (strokes[p.n]??=[]).push(cur);
+  });
+  el.addEventListener('pointermove',e=>{
+    if(erasing){erase(p,pos(e));return}
+    if(!cur)return;
+    for(const ev of (e.getCoalescedEvents?.()||[e]))cur.pts.push(pos(ev));
+    redraw(p);
+  });
+  const end=()=>{
+    if(cur){hist.push({k:'add',n:p.n,s:cur});redoS.length=0;upd()}
+    cur=null;erasing=false;
+  };
+  el.addEventListener('pointerup',end);el.addEventListener('pointercancel',end);
+  // botão da S Pen / borracha da caneta
+  el.addEventListener('pointerdown',e=>{if(e.pointerType==='pen'&&e.buttons&32){erasing=true}},true);
+}
+function erase(p,[x,y]){
+  const L=strokes[p.n]||[],r=14/p.cssW;let ch=false;
+  for(let i=L.length-1;i>=0;i--)if(L[i].pts.some(q=>Math.hypot(q[0]-x,q[1]-y)<r+L[i].w/2)){hist.push({k:'del',n:p.n,s:L[i],i});redoS.length=0;L.splice(i,1);ch=true;break}
+  if(ch){redraw(p);upd()}
+}
+// Desfazer/refazer simples: por traço
+$('undo').onclick=()=>{const a=hist.pop();if(!a)return;
+  const L=strokes[a.n]??=[];
+  if(a.k==='add')L.splice(L.indexOf(a.s),1);else L.splice(a.i,0,a.s);
+  redoS.push(a);redraw(pages[a.n-1]);upd()};
+$('redo').onclick=()=>{const a=redoS.pop();if(!a)return;
+  const L=strokes[a.n]??=[];
+  if(a.k==='add')L.push(a.s);else L.splice(L.indexOf(a.s),1);
+  hist.push(a);redraw(pages[a.n-1]);upd()};
+function upd(){$('undo').disabled=!hist.length;$('redo').disabled=!redoS.length}
+
+// zoom
+async function setZoom(z){
+  const top=view.scrollTop/view.scrollHeight;zoom=Math.min(4,Math.max(.5,z));
+  const keep={};for(const k in strokes)keep[k]=strokes[k];
+  await build();view.scrollTop=top*view.scrollHeight;
+}
+$('zin').onclick=()=>pdf&&setZoom(zoom*1.25);$('zout').onclick=()=>pdf&&setZoom(zoom/1.25);
+// pinça com 2 dedos
+let pd=0,pz=1;
+view.addEventListener('touchstart',e=>{if(e.touches.length===2){pd=Math.hypot(e.touches[0].clientX-e.touches[1].clientX,e.touches[0].clientY-e.touches[1].clientY);pz=zoom}},{passive:true});
+view.addEventListener('touchend',e=>{if(pd&&e.touches.length<2){const f=pd;pd=0;if(window._pf&&Math.abs(window._pf-1)>.1)setZoom(pz*window._pf);window._pf=1}},{passive:true});
+view.addEventListener('touchmove',e=>{if(e.touches.length===2&&pd){window._pf=Math.hypot(e.touches[0].clientX-e.touches[1].clientX,e.touches[0].clientY-e.touches[1].clientY)/pd}},{passive:true});
+function pg_update(){
+  if(!pdf)return;const mid=view.scrollTop+view.clientHeight/2;
+  let cur=1;for(const p of pages)if(p.d.offsetTop<=mid)cur=p.n;
+  $('pg').textContent=cur+' / '+pdf.numPages;
+}
+view.addEventListener('scroll',pg_update,{passive:true});
+
+// salvar PDF com anotações
+const hex=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)/255);
+$('save').onclick=async()=>{
+  try{
+    const {PDFDocument,rgb}=PDFLib;
+    const doc=await PDFDocument.load(bytes,{ignoreEncryption:true});
+    doc.getPages().forEach((pg,i)=>{
+      const L=strokes[i+1];if(!L||!L.length)return;
+      const {width:W,height:H}=pg.getSize(),rot=pg.getRotation().angle%360;
+      for(const s of L){
+        const col=rgb(...hex(s.c));
+        const pts=s.pts.length===1?[s.pts[0],[s.pts[0][0]+.0005,s.pts[0][1]]]:s.pts;
+        const d='M'+pts.map(([x,y])=>(x*W).toFixed(2)+' '+(y*W).toFixed(2)).join(' L');
+        pg.drawSvgPath(d,{x:0,y:H,borderColor:col,borderWidth:s.w*W,borderOpacity:s.t==='hl'?.4:1,borderLineCap:PDFLib.LineCapStyle.Round});
+      }
+    });
+    const out=await doc.save();
+    const blob=new Blob([out],{type:'application/pdf'});
+    const fn=name.replace(/\.pdf$/i,'')+'-anotado.pdf';
+    const file=new File([blob],fn,{type:'application/pdf'});
+    if(navigator.canShare?.({files:[file]})){try{await navigator.share({files:[file]});toast('Compartilhado');return}catch(e){if(e.name==='AbortError')return}}
+    const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=fn;a.click();toast('Salvo em Downloads');
+  }catch(e){console.error(e);toast('Erro ao salvar')}
+};
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
+window.addEventListener('resize',()=>{});
+</script>
+</body>
+</html>

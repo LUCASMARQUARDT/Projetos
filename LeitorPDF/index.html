@@ -85,6 +85,9 @@ const curColor=()=>tool==='hl'?colors.hl:colors.pen;
 const strokes={};            // página -> [{t,c,w,pts}] (coords normalizadas pela largura)
 const hist=[],redoS=[];      // ações {k:'add'|'del',n,s,i}
 
+function showErr(m){toast(m);const d=$('dbg');d.style.display='block';d.style.pointerEvents='auto';d.style.maxWidth='92%';d.style.whiteSpace='pre-wrap';d.textContent='⚠ '+m;d.onclick=()=>{d.style.display='none'}}
+window.addEventListener('error',e=>showErr('Erro: '+e.message));
+window.addEventListener('unhandledrejection',e=>showErr('Erro: '+(e.reason&&e.reason.message||e.reason)));
 function toast(m){const t=$('toast');t.textContent=m;t.classList.add('s');clearTimeout(toast.t);toast.t=setTimeout(()=>t.classList.remove('s'),2600)}
 function setTool(t){tool=t;for(const k of ['view','pen','hl','er'])$('t-'+k).classList.toggle('on',k===t);
   document.querySelectorAll('canvas.ink').forEach(c=>c.style.pointerEvents=t==='view'?'none':'auto');syncColor()}
@@ -130,7 +133,9 @@ if(new URLSearchParams(location.search).has('shared')){
 
 async function build(){
   view.innerHTML='';pages=[];
-  const w0=view.clientWidth*zoom;
+  // no APK o WebView pode ainda não ter tamanho quando o PDF chega: espera o layout
+  for(let i=0;i<40&&view.clientWidth<50;i++)await new Promise(r=>setTimeout(r,50));
+  const w0=(view.clientWidth>=50?view.clientWidth:(window.innerWidth||screen.width||400))*zoom;
   for(let n=1;n<=pdf.numPages;n++){
     const pg=await pdf.getPage(n);
     const v1=pg.getViewport({scale:1});
@@ -151,7 +156,8 @@ async function render(p){
   const dpr=Math.min(devicePixelRatio||1,3);
   const vp=p.pg.getViewport({scale:p.cssW/p.pg.getViewport({scale:1}).width*dpr});
   p.c.width=p.ink.width=vp.width;p.c.height=p.ink.height=vp.height;
-  await p.pg.render({canvasContext:p.c.getContext('2d'),viewport:vp}).promise;
+  try{await p.pg.render({canvasContext:p.c.getContext('2d'),viewport:vp}).promise}
+  catch(e){console.error(e);p.done=false;showErr('Erro ao desenhar a página '+p.n+': '+(e&&e.message||e));return}
   redraw(p);
 }
 function redraw(p){
@@ -256,6 +262,8 @@ let pd=0,pz=1,pf=1;const dist=t=>Math.hypot(t[0].clientX-t[1].clientX,t[0].clien
 view.addEventListener('touchstart',e=>{if(e.touches.length===2){pd=dist(e.touches);pz=zoom;pf=1}},{passive:true});
 view.addEventListener('touchmove',e=>{if(e.touches.length===2&&pd)pf=dist(e.touches)/pd},{passive:true});
 view.addEventListener('touchend',e=>{if(pd&&e.touches.length<2){pd=0;if(Math.abs(pf-1)>.1&&pdf)setZoom(pz*pf);pf=1}},{passive:true});
+let rz;window.addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(()=>{
+  if(pdf&&pages.length&&view.clientWidth>=50&&Math.abs(view.clientWidth*zoom-pages[0].cssW)>3)setZoom(zoom)},250)});
 function pg_update(){
   if(!pdf)return;const mid=view.scrollTop+view.clientHeight/2;
   let cur=1;for(const p of pages)if(p.d.offsetTop-view.offsetTop<=mid)cur=p.n;

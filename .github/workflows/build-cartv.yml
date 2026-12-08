@@ -1,0 +1,33 @@
+name: Gerar APK do CarTV
+
+on:
+  push:
+    branches: [main]
+    paths: ['CarTV/**', '.github/workflows/build-cartv.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: '8.7' }
+      - name: Compilar o APK
+        working-directory: CarTV
+        run: gradle assembleDebug --no-daemon
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CarTV-apk
+          path: CarTV/app/build/outputs/apk/debug/app-debug.apk
+      - name: Publicar na página de Releases
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          cp CarTV/app/build/outputs/apk/debug/app-debug.apk CarTV.apk
+          gh release delete cartv-latest --repo "$GITHUB_REPOSITORY" --yes --cleanup-tag || true
+          gh release create cartv-latest CarTV.apk --repo "$GITHUB_REPOSITORY" --title "CarTV (APK)" --notes "APK de debug, para sideload."

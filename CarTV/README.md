@@ -1,0 +1,31 @@
+# CarTV
+
+Reproduz o YouTube (com a sua conta Premium, via o site oficial) na tela do Android Auto
+**apenas com o carro estacionado**, para uso do banco de trás.
+
+## Como funciona
+- O app se declara um app de navegação do Android Auto para receber uma `Surface` e desenha nela um `WebView`
+  (via `VirtualDisplay` + `Presentation`). Toques e rolagem da tela do carro são repassados ao WebView.
+- Login: na tela do celular, entre na conta Google. Os cookies são compartilhados com o player do carro.
+- Trava de segurança (`ParkingMonitor`): o vídeo só roda com a caixa "carro estacionado" marcada **e**
+  GPS (e velocidade do carro, se disponível) ~0. Acima de 3 km/h o vídeo pausa e a tela escurece.
+
+## Segundo plano
+`PlaybackService` (serviço em primeiro plano + `MediaSession`) mantém o vídeo tocando com a tela bloqueada e mostra
+na notificação e na tela de bloqueio: anterior, pausar/tocar, próximo e fechar. O WebView vive no processo, não na tela,
+e um script impede o site de pausar quando a página fica oculta. Aceite a permissão de notificações no primeiro uso
+e, se o Android matar o app, desative a otimização de bateria para ele.
+
+## Instalar
+1. Baixe `CarTV.apk` em Releases (gerado pelo workflow) e instale no celular.
+2. Android Auto > toque 10x em "Versão" > menu ⋮ > Configurações do desenvolvedor > ative **Fontes desconhecidas**.
+3. O app aparece entre os apps de navegação do Android Auto.
+
+## Limites
+- Não é distribuível na Play Store (a política do Android Auto não permite vídeo): só sideload.
+- Não foi compilado/testado em dispositivo ainda; o suporte a `Surface` por apps não-navegação varia com a versão do Android Auto.
+- O Google pode mudar o bloqueio de login em WebView.
+
+## Modo banco de trás
+Vem **ligado por padrão**: o vídeo roda sem a trava de estacionado. Para reativar a trava, desligue a opção em
+Configurações no celular (a escolha fica salva). Com o modo desligado, valem a caixa "carro estacionado" e o GPS.

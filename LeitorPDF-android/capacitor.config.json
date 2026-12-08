@@ -1,0 +1,6 @@
+{
+  "appId": "com.lucasmarquardt.leitorpdf",
+  "appName": "Leitor PDF",
+  "webDir": "www",
+  "android": { "allowMixedContent": false }
+}

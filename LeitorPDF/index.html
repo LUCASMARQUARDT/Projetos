@@ -107,7 +107,20 @@ async function openFile(f){
 $('file').onchange=e=>openFile(e.target.files[0]);
 $('file2').onchange=e=>openFile(e.target.files[0]);
 if('launchQueue' in window)launchQueue.setConsumer(async p=>{if(p.files.length)openFile(await p.files[0].getFile())});
-// PDF recebido pelo "Compartilhar" do Android
+// ---------- versão APK (Capacitor): PDF aberto/compartilhado pelo Android ----------
+const native=!!(window.Capacitor&&window.Capacitor.isNativePlatform&&window.Capacitor.isNativePlatform());
+if(native){
+  const OP=Capacitor.registerPlugin('OpenPdf');let lastId=0;
+  const load=async d=>{
+    if(!d||!d.path||d.id===lastId)return;lastId=d.id;
+    try{const r=await fetch(Capacitor.convertFileSrc(d.path));
+      await openFile(new File([await r.blob()],d.name||'documento.pdf',{type:'application/pdf'}))}
+    catch(e){console.error(e);toast('Não foi possível abrir o PDF')}
+  };
+  OP.addListener('pdfOpened',load);
+  OP.getPending().then(load).catch(()=>{});
+}
+// PDF recebido pelo "Compartilhar" do Android (versão instalada pelo Chrome)
 if(new URLSearchParams(location.search).has('shared')){
   (async()=>{try{const c=await caches.open('shared'),r=await c.match('shared-pdf');
     if(r){const b=await r.blob();await c.delete('shared-pdf');
@@ -300,15 +313,29 @@ function download(file){
   const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=file.name;a.click();
   setTimeout(()=>URL.revokeObjectURL(a.href),10000);toast('Salvo em Downloads');
 }
+const toB64=f=>new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(String(r.result).split(',')[1]);r.onerror=no;r.readAsDataURL(f)});
+async function nativeShare(file){
+  const {Filesystem,Share}=Capacitor.Plugins;
+  const w=await Filesystem.writeFile({path:file.name,data:await toB64(file),directory:'CACHE'});
+  await Share.share({title:file.name,url:w.uri,dialogTitle:'Compartilhar PDF editado'});
+}
+async function nativeSave(file){
+  const {Filesystem}=Capacitor.Plugins;
+  try{
+    await Filesystem.writeFile({path:file.name,data:await toB64(file),directory:'DOCUMENTS',recursive:true});
+    toast('Salvo na pasta Documentos: '+file.name);
+  }catch(e){console.error(e);toast('Escolha onde salvar');await nativeShare(file)}
+}
 $('save').onclick=async()=>{
   if(!pdf)return;
-  try{download(await prepare())}catch(e){console.error(e);toast('Erro ao salvar')}
+  try{if(native){await nativeSave(await prepare());return}download(await prepare())}catch(e){console.error(e);toast('Erro ao salvar')}
 };
 $('share').onclick=async()=>{
   if(!pdf)return;
   try{
     const ready=prepared&&prepared.v===ver;
     const file=await prepare();
+    if(native){await nativeShare(file);return}
     if(!navigator.canShare?.({files:[file]})){toast('Compartilhar indisponível neste aparelho; baixando o arquivo');download(file);return}
     try{await navigator.share({files:[file],title:file.name})}
     catch(e){
@@ -318,7 +345,7 @@ $('share').onclick=async()=>{
     }
   }catch(e){console.error(e);toast('Erro ao exportar')}
 };
-if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
+if('serviceWorker' in navigator&&!native)navigator.serviceWorker.register('sw.js');
 </script>
 </body>
 </html>

@@ -57,7 +57,10 @@ public class OpenPdfPlugin extends Plugin {
             public void run() {
                 try {
                     long id = ++counter;
-                    String name = displayName(ctx, src);
+                    String mime = intent.getType();
+                    if (mime == null || mime.equals("*/*")) mime = ctx.getContentResolver().getType(src);
+                    if (mime == null) mime = "application/pdf";
+                    String name = displayName(ctx, src, mime);
                     File dir = new File(ctx.getCacheDir(), "incoming");
                     if (dir.exists()) {
                         File[] old = dir.listFiles();
@@ -76,6 +79,7 @@ public class OpenPdfPlugin extends Plugin {
                     JSObject r = new JSObject();
                     r.put("path", out.getAbsolutePath());
                     r.put("name", name);
+                    r.put("type", mime);
                     r.put("id", id);
                     pending = r;
                     if (instance != null) instance.notifyListeners("pdfOpened", r, true);
@@ -86,7 +90,7 @@ public class OpenPdfPlugin extends Plugin {
         }).start();
     }
 
-    private static String displayName(Context ctx, Uri uri) {
+    private static String displayName(Context ctx, Uri uri, String mime) {
         String name = null;
         if ("content".equals(uri.getScheme())) {
             Cursor c = null;
@@ -99,8 +103,15 @@ public class OpenPdfPlugin extends Plugin {
             }
         }
         if (name == null) name = uri.getLastPathSegment();
-        if (name == null || name.isEmpty()) name = "documento.pdf";
-        if (!name.toLowerCase().endsWith(".pdf")) name = name + ".pdf";
+        if (name == null || name.isEmpty()) name = "documento";
+        if (!name.contains(".")) {
+            if (mime.startsWith("image/")) {
+                String sub = mime.substring(6);
+                name = name + "." + (sub.equals("jpeg") ? "jpg" : sub);
+            } else {
+                name = name + ".pdf";
+            }
+        }
         return name;
     }
 }

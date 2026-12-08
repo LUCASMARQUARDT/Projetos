@@ -27,10 +27,27 @@ button:disabled{opacity:.35}
 #color{flex:none;width:34px;height:34px;border:0;padding:0;background:none}
 #size{flex:1;min-width:60px}
 #szl{flex:none;width:28px;text-align:right;font-size:13px}
-#view{position:absolute;top:var(--top);bottom:var(--bot);left:0;right:0;overflow:auto;padding:8px 0 40px;touch-action:pan-x pan-y;-webkit-overflow-scrolling:touch}
+#view{position:absolute;top:var(--top);bottom:var(--bot);left:0;right:0;overflow:auto;padding:8px 0 40px;touch-action:none;-webkit-overflow-scrolling:touch}
+#doc{transform-origin:0 0;width:max-content;min-width:100%}
 .page{position:relative;margin:0 auto 10px;background:#fff;box-shadow:0 1px 6px #000a}
 .page canvas{display:block;position:absolute;top:0;left:0;width:100%;height:100%}
-.page canvas.ink{touch-action:none}
+.page canvas.ink{touch-action:none;pointer-events:none}
+body[data-tool=pen] .ink,body[data-tool=hl] .ink,body[data-tool=er] .ink{pointer-events:auto}
+/* camada de texto selecionável (pdf.js) */
+.textLayer{position:absolute;inset:0;overflow:clip;line-height:1;text-size-adjust:none;-webkit-text-size-adjust:none;forced-color-adjust:none;transform-origin:0 0;pointer-events:none;user-select:text;-webkit-user-select:text;-webkit-touch-callout:default}
+body[data-tool=text] .textLayer{pointer-events:auto}
+.textLayer :is(span,br){color:transparent;position:absolute;white-space:pre;cursor:text;transform-origin:0 0}
+.textLayer span.markedContent{top:0;height:0}
+.textLayer ::selection{background:rgba(30,120,255,.35)}
+.textLayer .endOfContent{display:block;position:absolute;inset:100% 0 0;z-index:0;cursor:default;user-select:none}
+.textLayer.selecting .endOfContent{top:0}
+#copy{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(var(--bot) + 14px);z-index:25;display:none;flex:none;width:auto;height:44px;padding:0 22px;background:#8ab4f8;color:#202124;font-size:16px;font-weight:600;box-shadow:0 2px 10px #000a}
+#sheet{position:fixed;inset:0;z-index:50;background:#0009;display:none;align-items:flex-end}
+#sheet.open{display:flex}
+#sheet .card{width:100%;background:#2b2c2f;border-radius:18px 18px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:10px}
+#sheet h3{margin:0 0 4px;font-size:16px;text-align:center;font-weight:600}
+#sheet button{flex:none;width:100%;height:50px;font-size:17px;justify-content:flex-start;padding:0 18px;gap:12px}
+#sheet button.ghost{background:none;justify-content:center;color:#aaa}
 #empty{text-align:center;margin-top:14vh;padding:20px}
 #empty h1{font-size:22px}
 #empty .big{display:inline-block;margin-top:12px;padding:14px 24px;background:#8ab4f8;color:#202124;border-radius:12px;font-weight:600;font-size:18px;cursor:pointer}
@@ -44,11 +61,12 @@ button:disabled{opacity:.35}
 <body>
 <div id="top">
  <div id="t1">
-  <label class="b" title="Abrir PDF">📂<input id="file" type="file" accept="application/pdf" hidden></label>
+  <label class="b" title="Abrir PDF ou imagem">📂<input id="file" type="file" accept="application/pdf,image/*" hidden></label>
   <button id="t-view" class="on" title="Ler / rolar">👆</button>
   <button id="t-pen" title="Caneta">✏️</button>
   <button id="t-hl" title="Marca-texto">🖍️</button>
   <button id="t-er" title="Borracha">🧽</button>
+  <button id="t-text" title="Selecionar e copiar texto">🔤</button>
  </div>
  <div id="t2">
   <button class="sw" data-c="#d32f2f" style="background:#d32f2f"></button>
@@ -62,16 +80,21 @@ button:disabled{opacity:.35}
  </div>
 </div>
 <div id="view">
-  <div id="empty"><h1>📄 Leitor PDF</h1><p>Grátis, funciona offline.<br>Use a S Pen para escrever e marcar o texto.</p>
-  <label class="big">Abrir PDF<input id="file2" type="file" accept="application/pdf" hidden></label></div>
+  <div id="doc"></div>
+  <div id="empty"><h1>📄 Leitor PDF</h1><p>Grátis, funciona offline.<br>Abra PDFs e imagens e use a S Pen para escrever e marcar.</p>
+  <label class="big">Abrir PDF ou imagem<input id="file2" type="file" accept="application/pdf,image/*" hidden></label></div>
 </div>
 <div id="bottom">
   <button id="undo" title="Voltar" disabled>↩️</button>
   <button id="redo" title="Avançar" disabled>↪️</button>
   <button id="zout" title="Diminuir zoom">➖</button><span id="pg">–</span><button id="zin" title="Aumentar zoom">➕</button>
-  <button id="share" title="Compartilhar PDF editado" disabled>📤</button>
-  <button id="save" title="Salvar PDF editado em Downloads" disabled>💾</button>
+  <button id="share" title="Compartilhar (PDF ou imagem)" disabled>📤</button>
+  <button id="save" title="Salvar (PDF ou imagem)" disabled>💾</button>
 </div>
+<button id="copy">📋 Copiar texto</button>
+<div id="sheet"><div class="card"><h3 id="sh-t">Exportar como</h3>
+  <button data-f="pdf">📄 PDF</button><button data-f="png">🖼️ Imagem PNG</button><button data-f="jpg">🖼️ Imagem JPG</button>
+  <button class="ghost" id="sh-x">Cancelar</button></div></div>
 <div id="cur"></div><div id="dbg"></div><div id="toast"></div>
 <script src="lib/pdf-lib.min.js"></script>
 <script type="module">
@@ -79,7 +102,9 @@ import * as pdfjs from './lib/pdf.min.mjs';
 pdfjs.GlobalWorkerOptions.workerSrc='./lib/pdf.worker.min.mjs';
 const $=id=>document.getElementById(id);
 const view=$('view');
-let pdf=null,bytes=null,name='documento.pdf',zoom=1,tool='view',pages=[];
+let pdf=null,bytes=null,baseName='documento',zoom=1,tool='view',pages=[],isImg=false;
+const doc$=$('doc');
+const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
 const colors={pen:'#d32f2f',hl:'#ffeb3b'};
 const curColor=()=>tool==='hl'?colors.hl:colors.pen;
 const strokes={};            // página -> [{t,c,w,pts}] (coords normalizadas pela largura)
@@ -89,21 +114,47 @@ function showErr(m){toast(m);const d=$('dbg');d.style.display='block';d.style.po
 window.addEventListener('error',e=>showErr('Erro: '+e.message));
 window.addEventListener('unhandledrejection',e=>showErr('Erro: '+(e.reason&&e.reason.message||e.reason)));
 function toast(m){const t=$('toast');t.textContent=m;t.classList.add('s');clearTimeout(toast.t);toast.t=setTimeout(()=>t.classList.remove('s'),2600)}
-function setTool(t){tool=t;for(const k of ['view','pen','hl','er'])$('t-'+k).classList.toggle('on',k===t);
-  document.querySelectorAll('canvas.ink').forEach(c=>c.style.pointerEvents=t==='view'?'none':'auto');syncColor()}
-for(const k of ['view','pen','hl','er'])$('t-'+k).onclick=()=>setTool(k);
+const TOOLS=['view','pen','hl','er','text'];
+function setTool(t){tool=t;document.body.dataset.tool=t;for(const k of TOOLS)$('t-'+k).classList.toggle('on',k===t);
+  if(t!=='text')getSelection().removeAllRanges();syncColor()}
+for(const k of TOOLS)$('t-'+k).onclick=()=>setTool(k);
+document.body.dataset.tool='view';
 function syncColor(){const c=curColor();$('color').value=c;document.querySelectorAll('.sw').forEach(b=>b.classList.toggle('sel',b.dataset.c===c))}
-function pick(c){if(tool==='view'||tool==='er')setTool('pen');colors[tool==='hl'?'hl':'pen']=c;syncColor()}
+function pick(c){if(tool==='view'||tool==='er'||tool==='text')setTool('pen');colors[tool==='hl'?'hl':'pen']=c;syncColor()}
 document.querySelectorAll('.sw').forEach(b=>b.onclick=()=>pick(b.dataset.c));
 $('color').oninput=e=>pick(e.target.value);
 $('size').oninput=e=>$('szl').textContent=e.target.value;
 syncColor();
 
-// ---------- abrir ----------
+// ---------- abrir (PDF ou imagem) ----------
+const isPdfBytes=b=>{let h='';for(let i=0;i<Math.min(b.length,1024);i++)h+=String.fromCharCode(b[i]);return h.includes('%PDF')};
+const toBlob=(cv,type,q)=>new Promise(r=>cv.toBlob(r,type,q));
+// imagem vira um PDF de 1 página (1 ponto = 1 pixel); assim caneta, zoom e exportação funcionam igual
+async function imageToPdf(f){
+  const bmp=await createImageBitmap(f); // respeita a rotação EXIF
+  let w=bmp.width,h=bmp.height;const k=Math.max(w,h)>4096?4096/Math.max(w,h):1;w=Math.round(w*k);h=Math.round(h*k);
+  const cv=document.createElement('canvas');cv.width=w;cv.height=h;const x=cv.getContext('2d');
+  const alpha=/image\/(png|webp|gif)/.test(f.type);
+  if(!alpha){x.fillStyle='#fff';x.fillRect(0,0,w,h)}
+  x.drawImage(bmp,0,0,w,h);if(bmp.close)bmp.close();
+  const ib=new Uint8Array(await (await toBlob(cv,alpha?'image/png':'image/jpeg',.92)).arrayBuffer());
+  const d=await PDFLib.PDFDocument.create();
+  const img=alpha?await d.embedPng(ib):await d.embedJpg(ib);
+  d.addPage([w,h]).drawImage(img,{x:0,y:0,width:w,height:h});
+  return await d.save();
+}
 async function openFile(f){
   if(!f)return;
-  bytes=new Uint8Array(await f.arrayBuffer());name=f.name||'documento.pdf';
-  try{pdf=await pdfjs.getDocument({data:bytes.slice()}).promise}catch(e){toast('Não foi possível abrir o PDF');return}
+  try{
+    let buf=new Uint8Array(await f.arrayBuffer()),img=false;
+    if(!isPdfBytes(buf)){
+      try{buf=await imageToPdf(f);img=true}catch(e){console.error(e);toast('Formato não suportado. Use PDF, JPG, PNG ou WebP.');return}
+    }
+    let np;
+    try{np=await pdfjs.getDocument({data:buf.slice()}).promise}catch(e){console.error(e);toast('Não foi possível abrir o arquivo');return}
+    try{pdf&&pdf.destroy()}catch(_){}
+    pdf=np;bytes=buf;isImg=img;baseName=(f.name||'documento').replace(/\.[^.]+$/,'')||'documento';
+  }catch(e){console.error(e);showErr('Erro ao abrir: '+(e&&e.message||e));return}
   for(const k in strokes)delete strokes[k];hist.length=0;redoS.length=0;
   $('save').disabled=$('share').disabled=false;zoom=1;await build();setTool('pen');changed();
 }
@@ -121,8 +172,8 @@ if(native){try{
   const load=async d=>{
     if(!d||!d.path||d.id===lastId)return;lastId=d.id;
     try{const r=await fetch(src(d.path));if(!r.ok)throw new Error('arquivo não encontrado ('+r.status+')');
-      await openFile(new File([await r.blob()],d.name||'documento.pdf',{type:'application/pdf'}))}
-    catch(e){console.error(e);showErr('Não foi possível abrir o PDF: '+(e&&e.message||e))}
+      await openFile(new File([await r.blob()],d.name||'documento.pdf',{type:d.type||''}))}
+    catch(e){console.error(e);showErr('Não foi possível abrir o arquivo: '+(e&&e.message||e))}
   };
   if(!OP)throw new Error('plugin OpenPdf indisponível');
   OP.addListener('pdfOpened',load);
@@ -132,38 +183,75 @@ if(native){try{
 if(new URLSearchParams(location.search).has('shared')){
   (async()=>{try{const c=await caches.open('shared'),r=await c.match('shared-pdf');
     if(r){const b=await r.blob();await c.delete('shared-pdf');
-      await openFile(new File([b],decodeURIComponent(r.headers.get('x-name')||'documento.pdf'),{type:'application/pdf'}))}
+      await openFile(new File([b],decodeURIComponent(r.headers.get('x-name')||'documento.pdf'),{type:b.type||''}))}
     history.replaceState(null,'',location.pathname)}catch(e){console.error(e)}})();
 }
 
+const baseWidth=()=>view.clientWidth>=50?view.clientWidth:(window.innerWidth||400);
 async function build(){
-  view.innerHTML='';pages=[];
-  // no APK o WebView pode ainda não ter tamanho quando o PDF chega: espera o layout
+  doc$.innerHTML='';pages=[];$('empty').style.display='none';
+  // no APK o WebView pode ainda não ter tamanho quando o arquivo chega: espera o layout
   for(let i=0;i<40&&view.clientWidth<50;i++)await new Promise(r=>setTimeout(r,50));
-  const w0=(view.clientWidth>=50?view.clientWidth:(window.innerWidth||screen.width||400))*zoom;
+  const w0=baseWidth()*zoom;
   for(let n=1;n<=pdf.numPages;n++){
     const pg=await pdf.getPage(n);
     const v1=pg.getViewport({scale:1});
-    const cssW=w0,cssH=w0*v1.height/v1.width;
-    const d=document.createElement('div');d.className='page';d.style.width=cssW+'px';d.style.height=cssH+'px';d.dataset.n=n;
-    const c=document.createElement('canvas'),ink=document.createElement('canvas');ink.className='ink';
-    d.append(c,ink);view.append(d);
-    pages.push({n,pg,d,c,ink,cssW,cssH,done:false});
-    ink.style.pointerEvents=tool==='view'?'none':'auto';
-    bindInk(pages[n-1]);
+    const d=document.createElement('div');d.className='page';d.dataset.n=n;
+    const c=document.createElement('canvas'),ink=document.createElement('canvas'),tl=document.createElement('div');
+    ink.className='ink';tl.className='textLayer';
+    d.append(c,ink,tl);doc$.append(d);
+    const p={n,pg,d,c,ink,tl,ar:v1.height/v1.width,pw:v1.width,cssW:w0,cssH:w0*v1.height/v1.width,done:false,tok:0,task:null};
+    d.style.width=p.cssW+'px';d.style.height=p.cssH+'px';
+    pages.push(p);bindInk(p);
   }
+  view.scrollTop=view.scrollLeft=0;
   io.disconnect();pages.forEach(p=>io.observe(p.d));
   pg_update();
 }
-const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting)render(pages[e.target.dataset.n-1])}),{root:view,rootMargin:'600px'});
+// o ponto (ax,ay) do conteúdo (coordenadas da janela) vai parar em (bx,by); usado por botões, pinça e rotação
+function relayout(nz,ax,ay,bx=ax,by=ay){
+  if(!pdf||!pages.length)return;
+  nz=clamp(nz,.5,5);
+  const w0=baseWidth()*nz,r=w0/pages[0].cssW,sl=view.scrollLeft,st=view.scrollTop;
+  zoom=nz;
+  for(const p of pages){p.cssW=w0;p.cssH=w0*p.ar;p.d.style.width=p.cssW+'px';p.d.style.height=p.cssH+'px'}
+  view.scrollLeft=(sl+ax)*r-bx;view.scrollTop=(st+ay)*r-by;
+  pages.forEach(p=>{p.done=false;io.unobserve(p.d);io.observe(p.d)});
+  pg_update();
+}
+const io=new IntersectionObserver(es=>es.forEach(e=>{
+  const p=pages[e.target.dataset.n-1];if(!p)return;
+  if(e.isIntersecting)render(p);
+  else if(p.done||p.c.width>1){ // fora da tela: libera memória
+    try{p.task&&p.task.cancel()}catch(_){}
+    p.tok++;p.done=false;p.c.width=p.c.height=p.ink.width=p.ink.height=1;p.tl.replaceChildren();
+  }
+}),{root:view,rootMargin:'600px'});
 async function render(p){
-  if(p.done)return;p.done=true;
+  if(p.done)return;p.done=true;const my=++p.tok;
+  try{p.task&&p.task.cancel()}catch(_){}
   const dpr=Math.min(devicePixelRatio||1,3);
-  const vp=p.pg.getViewport({scale:p.cssW/p.pg.getViewport({scale:1}).width*dpr});
-  p.c.width=p.ink.width=vp.width;p.c.height=p.ink.height=vp.height;
-  try{await p.pg.render({canvasContext:p.c.getContext('2d'),viewport:vp}).promise}
-  catch(e){console.error(e);p.done=false;showErr('Erro ao desenhar a página '+p.n+': '+(e&&e.message||e));return}
-  redraw(p);
+  let s=p.cssW/p.pw*dpr;const maxPx=16e6; // limita a memória em zoom alto
+  if(p.pw*s*p.pw*p.ar*s>maxPx)s=Math.sqrt(maxPx/(p.pw*p.pw*p.ar));
+  const vp=p.pg.getViewport({scale:s});
+  const tmp=document.createElement('canvas');tmp.width=Math.max(1,Math.floor(vp.width));tmp.height=Math.max(1,Math.floor(vp.height));
+  const task=p.pg.render({canvasContext:tmp.getContext('2d'),viewport:vp});p.task=task;
+  try{await task.promise}
+  catch(e){if(e&&e.name==='RenderingCancelledException')return;console.error(e);p.done=false;showErr('Erro ao desenhar a página '+p.n+': '+(e&&e.message||e));return}
+  if(my!==p.tok)return;
+  p.c.width=p.ink.width=tmp.width;p.c.height=p.ink.height=tmp.height;
+  p.c.getContext('2d').drawImage(tmp,0,0);redraw(p);
+  if(!isImg)renderText(p,my);
+}
+async function renderText(p,my){
+  const sc=p.cssW/p.pw;
+  p.d.style.setProperty('--scale-factor',sc);p.d.style.setProperty('--total-scale-factor',sc);
+  const box=document.createElement('div');
+  try{
+    const tl=new pdfjs.TextLayer({textContentSource:p.pg.streamTextContent(),container:box,viewport:p.pg.getViewport({scale:sc})});
+    await tl.render();
+    if(my===p.tok)p.tl.replaceChildren(...box.childNodes);
+  }catch(e){console.warn('texto',e)}
 }
 function redraw(p){
   const x=p.ink.getContext('2d');x.clearRect(0,0,p.ink.width,p.ink.height);
@@ -186,7 +274,7 @@ function bindInk(p){
   const el=p.ink;let cur=null,erasing=false;
   const pos=e=>{const r=el.getBoundingClientRect();return[(e.clientX-r.left)/r.width,(e.clientY-r.top)/r.width]};
   el.addEventListener('pointerdown',e=>{
-    if(tool==='view'||e.pointerType==='touch')return; // dedo só rola
+    if(!(tool==='pen'||tool==='hl'||tool==='er')||e.pointerType==='touch')return; // dedo só rola/zoom
     try{el.setPointerCapture(e.pointerId)}catch(_){}
     if(tool==='er'||penBtn(e)){erasing=true;erase(p,pos(e));return}
     const w=(tool==='hl'?Math.max(+$('size').value*3,14):+$('size').value)/p.cssW;
@@ -235,46 +323,78 @@ $('redo').onclick=()=>{const a=redoS.pop();if(!a)return;
   if(a.k==='add')L.push(a.s);else L.splice(L.indexOf(a.s),1);
   hist.push(a);redraw(pages[a.n-1]);changed()};
 
-// ---------- rolar com o dedo enquanto escreve com a caneta ----------
-const touches=new Map();let lastPen=-1e9,vx=0,vy=0,lastMove=0,raf=0;
+// ---------- rolar com um dedo e dar zoom com dois dedos (como nos outros apps) ----------
+const ptr=new Map();let pinch=null,lastPen=-1e9,vx=0,vy=0,lastMove=0,raf=0;
 const penNear=()=>performance.now()-lastPen<500; // palma apoiada / caneta por perto: ignora o dedo
+const wantsPan=e=>e.pointerType==='touch'||(e.pointerType==='pen'&&tool==='view');
+const touchList=()=>[...ptr.values()].filter(t=>t.type==='touch');
+const rel=(x,y)=>{const r=view.getBoundingClientRect();return{x:x-r.left,y:y-r.top}};
 view.addEventListener('pointerdown',e=>{
-  if(e.pointerType!=='touch'||tool==='view')return;
-  touches.set(e.pointerId,{x:e.clientX,y:e.clientY});vx=vy=0;cancelAnimationFrame(raf);
+  if(!wantsPan(e))return;
+  ptr.set(e.pointerId,{x:e.clientX,y:e.clientY,type:e.pointerType});vx=vy=0;cancelAnimationFrame(raf);
+  const ts=touchList();
+  if(ts.length===2&&!pinch){
+    const m=rel((ts[0].x+ts[1].x)/2,(ts[0].y+ts[1].y)/2);
+    pinch={d0:Math.max(Math.hypot(ts[0].x-ts[1].x,ts[0].y-ts[1].y),1),m0:m,m,z0:zoom,sl:view.scrollLeft,st:view.scrollTop,f:1};
+    doc$.style.transformOrigin=`${pinch.sl+m.x}px ${pinch.st+m.y}px`;
+  }
 });
 view.addEventListener('pointermove',e=>{
-  const t=touches.get(e.pointerId);if(!t)return;
+  const t=ptr.get(e.pointerId);if(!t)return;
   const dx=e.clientX-t.x,dy=e.clientY-t.y;t.x=e.clientX;t.y=e.clientY;
-  if(touches.size>1||penNear())return;
+  if(pinch){
+    const ts=touchList();if(ts.length<2)return;
+    const d=Math.hypot(ts[0].x-ts[1].x,ts[0].y-ts[1].y);
+    pinch.m=rel((ts[0].x+ts[1].x)/2,(ts[0].y+ts[1].y)/2);
+    pinch.f=clamp(d/pinch.d0,.5/pinch.z0,5/pinch.z0);
+    // prévia imediata acompanhando os dedos; a nitidez é refeita ao soltar
+    doc$.style.transform=`translate(${pinch.m.x-pinch.m0.x}px,${pinch.m.y-pinch.m0.y}px) scale(${pinch.f})`;
+    return;
+  }
+  if(t.type==='touch'&&penNear())return;
+  if(tool==='text'&&t.type==='touch'&&getSelection().toString())return; // dedo estendendo a seleção
   view.scrollLeft-=dx;view.scrollTop-=dy;
   vx=dx;vy=dy;lastMove=performance.now();
 });
-const tEnd=e=>{
-  if(!touches.delete(e.pointerId)||touches.size)return;
-  if(performance.now()-lastMove>80)return;
+const pEnd=e=>{
+  if(!ptr.delete(e.pointerId))return;
+  if(pinch){
+    if(touchList().length>=2)return;
+    const pz=pinch;pinch=null;vx=vy=0;
+    doc$.style.transform='';doc$.style.transformOrigin='';
+    if(Math.abs(pz.f-1)>.02)relayout(pz.z0*pz.f,pz.m0.x,pz.m0.y,pz.m.x,pz.m.y);
+    return;
+  }
+  if(ptr.size||performance.now()-lastMove>80)return;
   const step=()=>{view.scrollLeft-=vx;view.scrollTop-=vy;vx*=.95;vy*=.95;if(Math.hypot(vx,vy)>.5)raf=requestAnimationFrame(step)};
   raf=requestAnimationFrame(step);
 };
-view.addEventListener('pointerup',tEnd);view.addEventListener('pointercancel',tEnd);
-
-// ---------- zoom ----------
-async function setZoom(z){
-  const top=view.scrollTop/view.scrollHeight;zoom=Math.min(4,Math.max(.5,z));
-  await build();view.scrollTop=top*view.scrollHeight;
-}
-$('zin').onclick=()=>pdf&&setZoom(zoom*1.25);$('zout').onclick=()=>pdf&&setZoom(zoom/1.25);
-let pd=0,pz=1,pf=1;const dist=t=>Math.hypot(t[0].clientX-t[1].clientX,t[0].clientY-t[1].clientY);
-view.addEventListener('touchstart',e=>{if(e.touches.length===2){pd=dist(e.touches);pz=zoom;pf=1}},{passive:true});
-view.addEventListener('touchmove',e=>{if(e.touches.length===2&&pd)pf=dist(e.touches)/pd},{passive:true});
-view.addEventListener('touchend',e=>{if(pd&&e.touches.length<2){pd=0;if(Math.abs(pf-1)>.1&&pdf)setZoom(pz*pf);pf=1}},{passive:true});
+view.addEventListener('pointerup',pEnd);view.addEventListener('pointercancel',pEnd);
+view.addEventListener('wheel',e=>{if(!e.ctrlKey)return;e.preventDefault();const m=rel(e.clientX,e.clientY);relayout(zoom*(e.deltaY<0?1.12:1/1.12),m.x,m.y)},{passive:false});
+$('zin').onclick=()=>relayout(zoom*1.25,view.clientWidth/2,view.clientHeight/2);
+$('zout').onclick=()=>relayout(zoom/1.25,view.clientWidth/2,view.clientHeight/2);
 let rz;window.addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(()=>{
-  if(pdf&&pages.length&&view.clientWidth>=50&&Math.abs(view.clientWidth*zoom-pages[0].cssW)>3)setZoom(zoom)},250)});
+  if(pdf&&pages.length&&view.clientWidth>=50&&Math.abs(view.clientWidth*zoom-pages[0].cssW)>3)relayout(zoom,0,0)},250)});
 function pg_update(){
   if(!pdf)return;const mid=view.scrollTop+view.clientHeight/2;
-  let cur=1;for(const p of pages)if(p.d.offsetTop-view.offsetTop<=mid)cur=p.n;
+  let cur=1;for(const p of pages)if(p.d.offsetTop<=mid)cur=p.n;
   $('pg').textContent=cur+' / '+pdf.numPages;
 }
 view.addEventListener('scroll',pg_update,{passive:true});
+
+// ---------- copiar texto selecionado ----------
+const copyBtn=$('copy');
+document.addEventListener('selectionchange',()=>{
+  const sel=getSelection(),t=sel?sel.toString().trim():'';
+  const inDoc=sel&&sel.anchorNode&&doc$.contains(sel.anchorNode);
+  copyBtn.style.display=(t&&inDoc)?'flex':'none';
+});
+copyBtn.addEventListener('pointerdown',e=>e.preventDefault()); // não perde a seleção ao tocar
+copyBtn.onclick=async()=>{
+  const t=getSelection().toString();
+  try{await navigator.clipboard.writeText(t)}catch(_){document.execCommand('copy')}
+  toast('Texto copiado');
+};
 
 // ---------- ponta da caneta na tela ----------
 const cur=$('cur'),dbg=$('dbg');
@@ -287,7 +407,7 @@ function showCur(e){
   if(er){d=28;col='#888'}
   else if(tool==='pen')d=Math.max(+$('size').value,6);
   else if(tool==='hl')d=Math.max(+$('size').value*3,14);
-  else{d=8;col='#555'}
+  else{d=8;col='#555'}  // ver / texto
   cur.style.cssText=`display:block;width:${d}px;height:${d}px;color:${col};border-color:${col};background:${er?'#fff3':col+'22'};transform:translate(${e.clientX-d/2}px,${e.clientY-d/2}px)`;
 }
 for(const t of ['pointermove','pointerdown','pointerup'])document.addEventListener(t,showCur,{passive:true,capture:true});
@@ -295,11 +415,11 @@ document.addEventListener('pointerout',e=>{if(!e.relatedTarget)cur.style.display
 document.addEventListener('contextmenu',e=>e.preventDefault());
 if(location.hash==='#debug')dbg.style.display='block';
 
-// ---------- exportar o PDF EDITADO ----------
+// ---------- exportar (PDF ou imagem) ----------
 // O PDF já fica pronto em segundo plano a cada alteração, assim o toque em
 // compartilhar abre o menu do Android na hora (o navegador exige isso).
-let ver=0,prepared=null,pt;
-function changed(){ver++;prepared=null;clearTimeout(pt);
+let ver=0,prepared=null,pt,imgCache=null;
+function changed(){ver++;prepared=null;imgCache=null;clearTimeout(pt);
   $('undo').disabled=!hist.length;$('redo').disabled=!redoS.length;
   if(pdf)pt=setTimeout(()=>prepare().catch(()=>{}),500)}
 function prepare(){
@@ -320,44 +440,82 @@ async function buildPdf(){
     }
   });
   const out=await doc.save();
-  return new File([out],name.replace(/\.pdf$/i,'')+'-editado.pdf',{type:'application/pdf'});
+  return new File([out],baseName+'-editado.pdf',{type:'application/pdf'});
 }
-function download(file){
-  const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=file.name;a.click();
-  setTimeout(()=>URL.revokeObjectURL(a.href),10000);toast('Salvo em Downloads');
+// uma imagem por página, com as anotações por cima
+async function buildImages(fmt){
+  const mime=fmt==='jpg'?'image/jpeg':'image/png',out=[];
+  for(let n=1;n<=pdf.numPages;n++){
+    if(pdf.numPages>1)toast('Gerando imagem '+n+' de '+pdf.numPages+'…');
+    const pg=await pdf.getPage(n),v1=pg.getViewport({scale:1});
+    let target=isImg?v1.width:Math.min(v1.width*2,3000);
+    if(target*target*(v1.height/v1.width)>25e6)target=Math.sqrt(25e6/(v1.height/v1.width));
+    const vp=pg.getViewport({scale:target/v1.width});
+    const cv=document.createElement('canvas');cv.width=Math.floor(vp.width);cv.height=Math.floor(vp.height);
+    const x=cv.getContext('2d');
+    await pg.render({canvasContext:x,viewport:vp,background:'#ffffff'}).promise;
+    for(const s of strokes[n]||[])drawStroke(x,s,cv.width);
+    const b=await toBlob(cv,mime,.92);
+    out.push(new File([b],baseName+(pdf.numPages>1?'-p'+n:'')+'-editado.'+fmt,{type:mime}));
+    cv.width=cv.height=1;
+  }
+  return out;
+}
+async function getFiles(fmt){
+  if(fmt==='pdf')return [await prepare()];
+  if(imgCache&&imgCache.k===ver+fmt)return imgCache.f;
+  const f=await buildImages(fmt);imgCache={k:ver+fmt,f};return f;
+}
+const isReady=fmt=>fmt==='pdf'?!!(prepared&&prepared.v===ver):!!(imgCache&&imgCache.k===ver+fmt);
+function download(files){
+  files.forEach((f,i)=>setTimeout(()=>{const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=f.name;a.click();
+    setTimeout(()=>URL.revokeObjectURL(a.href),10000)},i*400));
+  toast(files.length>1?'Salvos '+files.length+' arquivos em Downloads':'Salvo em Downloads');
 }
 const toB64=f=>new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(String(r.result).split(',')[1]);r.onerror=no;r.readAsDataURL(f)});
-async function nativeShare(file){
-  const {Filesystem,Share}=Capacitor.Plugins;
-  const w=await Filesystem.writeFile({path:file.name,data:await toB64(file),directory:'CACHE'});
-  await Share.share({title:file.name,url:w.uri,dialogTitle:'Compartilhar PDF editado'});
+async function nativeShare(files){
+  const {Filesystem,Share}=Capacitor.Plugins;const uris=[];
+  for(const f of files)uris.push((await Filesystem.writeFile({path:f.name,data:await toB64(f),directory:'CACHE'})).uri);
+  await Share.share(uris.length===1?{title:files[0].name,url:uris[0],dialogTitle:'Compartilhar'}:{title:baseName,files:uris,dialogTitle:'Compartilhar'});
 }
-async function nativeSave(file){
+async function nativeSave(files){
   const {Filesystem}=Capacitor.Plugins;
   try{
-    await Filesystem.writeFile({path:file.name,data:await toB64(file),directory:'DOCUMENTS',recursive:true});
-    toast('Salvo na pasta Documentos: '+file.name);
-  }catch(e){console.error(e);toast('Escolha onde salvar');await nativeShare(file)}
+    for(const f of files)await Filesystem.writeFile({path:f.name,data:await toB64(f),directory:'DOCUMENTS',recursive:true});
+    toast('Salvo na pasta Documentos: '+files[0].name+(files.length>1?' e mais '+(files.length-1):''));
+  }catch(e){console.error(e);toast('Escolha onde salvar');await nativeShare(files)}
 }
-$('save').onclick=async()=>{
-  if(!pdf)return;
-  try{if(native){await nativeSave(await prepare());return}download(await prepare())}catch(e){console.error(e);toast('Erro ao salvar')}
-};
-$('share').onclick=async()=>{
-  if(!pdf)return;
+async function doExport(mode,fmt){
   try{
-    const ready=prepared&&prepared.v===ver;
-    const file=await prepare();
-    if(native){await nativeShare(file);return}
-    if(!navigator.canShare?.({files:[file]})){toast('Compartilhar indisponível neste aparelho; baixando o arquivo');download(file);return}
-    try{await navigator.share({files:[file],title:file.name})}
+    const ready=isReady(fmt);
+    const files=await getFiles(fmt);
+    if(mode==='save'){if(native)await nativeSave(files);else download(files);return}
+    if(native){await nativeShare(files);return}
+    if(!navigator.canShare?.({files})){toast('Compartilhar indisponível neste aparelho; baixando');download(files);return}
+    try{await navigator.share({files,title:files[0].name})}
     catch(e){
       if(e.name==='AbortError')return;
-      if(e.name==='NotAllowedError'&&!ready){toast('PDF editado pronto. Toque em compartilhar de novo');return}
-      console.error(e);toast('Não foi possível compartilhar; baixando o arquivo');download(file);
+      if(e.name==='NotAllowedError'&&!ready){toast('Arquivo pronto. Toque em compartilhar de novo');return}
+      console.error(e);toast('Não foi possível compartilhar; baixando');download(files);
     }
   }catch(e){console.error(e);toast('Erro ao exportar')}
-};
+}
+// escolha do formato
+const sheet=$('sheet');let sheetMode='share';
+function askFormat(mode){
+  if(!pdf)return;sheetMode=mode;
+  $('sh-t').textContent=mode==='share'?'Compartilhar como':'Salvar como';
+  const card=sheet.querySelector('.card'),b=f=>card.querySelector(`[data-f=${f}]`);
+  // imagem aberta: imagem primeiro; PDF: PDF primeiro
+  const order=isImg?['png','jpg','pdf']:['pdf','png','jpg'];
+  order.forEach(f=>card.insertBefore(b(f),$('sh-x')));
+  sheet.classList.add('open');
+}
+sheet.querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>{sheet.classList.remove('open');doExport(sheetMode,b.dataset.f)});
+$('sh-x').onclick=()=>sheet.classList.remove('open');
+sheet.addEventListener('pointerdown',e=>{if(e.target===sheet)sheet.classList.remove('open')});
+$('save').onclick=()=>askFormat('save');
+$('share').onclick=()=>askFormat('share');
 if('serviceWorker' in navigator&&!native)navigator.serviceWorker.register('sw.js');
 </script>
 </body>

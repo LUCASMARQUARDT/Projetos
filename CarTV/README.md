@@ -10,6 +10,12 @@ Reproduz o YouTube (com a sua conta Premium, via o site oficial) na tela do Andr
 - Trava de segurança (`ParkingMonitor`): o vídeo só roda com a caixa "carro estacionado" marcada **e**
   GPS (e velocidade do carro, se disponível) ~0. Acima de 3 km/h o vídeo pausa e a tela escurece.
 
+## Segundo plano
+`PlaybackService` (serviço em primeiro plano + `MediaSession`) mantém o vídeo tocando com a tela bloqueada e mostra
+na notificação e na tela de bloqueio: anterior, pausar/tocar, próximo e fechar. O WebView vive no processo, não na tela,
+e um script impede o site de pausar quando a página fica oculta. Aceite a permissão de notificações no primeiro uso
+e, se o Android matar o app, desative a otimização de bateria para ele.
+
 ## Instalar
 1. Baixe `CarTV.apk` em Releases (gerado pelo workflow) e instale no celular.
 2. Android Auto > toque 10x em "Versão" > menu ⋮ > Configurações do desenvolvedor > ative **Fontes desconhecidas**.

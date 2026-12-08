@@ -23,6 +23,10 @@ import android.widget.TextView
 object PlayerHost {
     const val HOME = "https://m.youtube.com"
     var currentUrl = HOME; private set
+    val carWeb: WebView? get() = presentation?.web
+
+    /** Impede o site de pausar o vídeo quando a página fica oculta (tela bloqueada / app em segundo plano). */
+    private const val KEEP_ALIVE_JS = "(function(){try{Object.defineProperty(document,'hidden',{get:function(){return false}});Object.defineProperty(document,'visibilityState',{get:function(){return 'visible'}});document.addEventListener('visibilitychange',function(e){e.stopImmediatePropagation()},true);}catch(e){}})()"
 
     private var display: VirtualDisplay? = null
     private var presentation: CarPresentation? = null
@@ -45,7 +49,10 @@ object PlayerHost {
             setAcceptCookie(true); setAcceptThirdPartyCookies(web, true)
         }
         web.webViewClient = object : WebViewClient() {
-            override fun onPageFinished(view: WebView, url: String) { if (view.tag == "car") currentUrl = url; super.onPageFinished(view, url) }
+            override fun onPageStarted(view: WebView, url: String, favicon: android.graphics.Bitmap?) {
+                view.evaluateJavascript(KEEP_ALIVE_JS, null); super.onPageStarted(view, url, favicon)
+            }
+            override fun onPageFinished(view: WebView, url: String) { if (view.tag == "car") currentUrl = url; view.evaluateJavascript(KEEP_ALIVE_JS, null); super.onPageFinished(view, url) }
         }
         web.webChromeClient = WebChromeClient()
     }

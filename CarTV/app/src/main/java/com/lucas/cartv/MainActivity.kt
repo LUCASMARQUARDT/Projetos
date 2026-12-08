@@ -23,9 +23,10 @@ class MainActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.ACCESS_FINE_LOCATION), 1)
+        ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.POST_NOTIFICATIONS), 1)
+        androidx.core.content.ContextCompat.startForegroundService(this, android.content.Intent(this, PlaybackService::class.java))
 
-        web = WebView(this).also { PlayerHost.configure(it); it.loadUrl("https://accounts.google.com/ServiceLogin?service=youtube&continue=${PlayerHost.HOME}") }
+        web = PhoneWeb.get(this).also { (it.parent as? android.view.ViewGroup)?.removeView(it) }
         status = TextView(this).apply { setPadding(24, 12, 24, 12) }
         val parked = CheckBox(this).apply {
             text = "Confirmo: carro estacionado (freio de mão puxado)"
@@ -67,5 +68,6 @@ class MainActivity : AppCompatActivity() {
     @Deprecated("Deprecated in Java")
     override fun onBackPressed() { if (web.canGoBack()) web.goBack() else @Suppress("DEPRECATION") super.onBackPressed() }
 
-    override fun onDestroy() { ParkingMonitor.removeListener(gate); super.onDestroy() }
+    override fun onDestroy() {
+        (web.parent as? android.view.ViewGroup)?.removeView(web); ParkingMonitor.removeListener(gate); super.onDestroy() }
 }

@@ -112,17 +112,22 @@ $('file2').onchange=e=>openFile(e.target.files[0]);
 if('launchQueue' in window)launchQueue.setConsumer(async p=>{if(p.files.length)openFile(await p.files[0].getFile())});
 // ---------- versão APK (Capacitor): PDF aberto/compartilhado pelo Android ----------
 const native=!!(window.Capacitor&&window.Capacitor.isNativePlatform&&window.Capacitor.isNativePlatform());
-if(native){
-  const OP=Capacitor.registerPlugin('OpenPdf');let lastId=0;
+if(native){try{
+  const C=window.Capacitor;
+  // a ponte nativa do APK expõe os plugins em Capacitor.Plugins (registerPlugin só existe com o bundle do core)
+  const OP=(C.Plugins&&C.Plugins.OpenPdf)||(typeof C.registerPlugin==='function'?C.registerPlugin('OpenPdf'):null);
+  const src=p=>typeof C.convertFileSrc==='function'?C.convertFileSrc(p):location.origin+'/_capacitor_file_'+p;
+  let lastId=0;
   const load=async d=>{
     if(!d||!d.path||d.id===lastId)return;lastId=d.id;
-    try{const r=await fetch(Capacitor.convertFileSrc(d.path));
+    try{const r=await fetch(src(d.path));if(!r.ok)throw new Error('arquivo não encontrado ('+r.status+')');
       await openFile(new File([await r.blob()],d.name||'documento.pdf',{type:'application/pdf'}))}
-    catch(e){console.error(e);toast('Não foi possível abrir o PDF')}
+    catch(e){console.error(e);showErr('Não foi possível abrir o PDF: '+(e&&e.message||e))}
   };
+  if(!OP)throw new Error('plugin OpenPdf indisponível');
   OP.addListener('pdfOpened',load);
-  OP.getPending().then(load).catch(()=>{});
-}
+  OP.getPending().then(load).catch(e=>showErr('OpenPdf: '+(e&&e.message||e)));
+}catch(e){console.error(e);setTimeout(()=>showErr('Abertura pelo Android indisponível: '+(e&&e.message||e)),0)}}
 // PDF recebido pelo "Compartilhar" do Android (versão instalada pelo Chrome)
 if(new URLSearchParams(location.search).has('shared')){
   (async()=>{try{const c=await caches.open('shared'),r=await c.match('shared-pdf');

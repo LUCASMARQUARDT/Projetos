@@ -12,6 +12,18 @@ android {
         versionCode = 1
         versionName = "1.0"
     }
+    // Chave fixa: todo build assina igual, então o APK novo atualiza por cima do instalado.
+    signingConfigs {
+        create("fixed") {
+            storeFile = file("debug.keystore")
+            storePassword = "android"
+            keyAlias = "cartv"
+            keyPassword = "android"
+        }
+    }
+    buildTypes {
+        getByName("debug") { signingConfig = signingConfigs.getByName("fixed") }
+    }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17

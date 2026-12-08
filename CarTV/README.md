@@ -16,6 +16,15 @@ na notificação e na tela de bloqueio: anterior, pausar/tocar, próximo e fecha
 e um script impede o site de pausar quando a página fica oculta. Aceite a permissão de notificações no primeiro uso
 e, se o Android matar o app, desative a otimização de bateria para ele.
 
+## Miniatura (picture-in-picture)
+Com um vídeo tocando no celular, ao ir para a tela inicial o vídeo vira uma janelinha flutuante (anterior, pausar, próximo).
+Se o carro está conectado, o vídeo do carro segue independente: o do celular é pausado ao enviar ao carro, e o player do carro
+não é afetado pelo app ir para segundo plano.
+
+## Downloads
+O download offline do YouTube Premium é protegido por DRM e só existe no app oficial; este app não copia streams.
+Se o próprio site oferecer um arquivo para baixar, ele é baixado como em um navegador (pasta Downloads).
+
 ## Instalar
 1. Baixe `CarTV.apk` em Releases (gerado pelo workflow) e instale no celular.
 2. Android Auto > toque 10x em "Versão" > menu ⋮ > Configurações do desenvolvedor > ative **Fontes desconhecidas**.

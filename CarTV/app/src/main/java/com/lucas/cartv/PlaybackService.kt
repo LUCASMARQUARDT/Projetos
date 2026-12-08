@@ -116,11 +116,7 @@ class PlaybackService : Service() {
     }
 
     private fun notification(): Notification {
-        fun act(icon: Int, label: String, key: Int): NotificationCompat.Action {
-            val i = Intent(Intent.ACTION_MEDIA_BUTTON).setClass(this, PlaybackService::class.java)
-                .putExtra(Intent.EXTRA_KEY_EVENT, android.view.KeyEvent(android.view.KeyEvent.ACTION_DOWN, key))
-            return NotificationCompat.Action(icon, label, PendingIntent.getForegroundService(this, key, i, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
-        }
+        fun act(icon: Int, label: String, key: Int) = NotificationCompat.Action(icon, label, keyPending(this, key))
         val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
         val stop = PendingIntent.getService(this, 1, Intent(this, PlaybackService::class.java).setAction(ACTION_STOP), PendingIntent.FLAG_IMMUTABLE)
         return NotificationCompat.Builder(this, CHANNEL)
@@ -138,6 +134,12 @@ class PlaybackService : Service() {
     }
 
     companion object {
+        /** PendingIntent que manda uma tecla de mídia ao serviço (notificação e janela em miniatura). */
+        fun keyPending(ctx: Context, key: Int): PendingIntent {
+            val i = Intent(Intent.ACTION_MEDIA_BUTTON).setClass(ctx, PlaybackService::class.java)
+                .putExtra(Intent.EXTRA_KEY_EVENT, android.view.KeyEvent(android.view.KeyEvent.ACTION_DOWN, key))
+            return PendingIntent.getForegroundService(ctx, key, i, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        }
         private const val CHANNEL = "playback"
         private const val ID = 1
         private const val ACTION_STOP = "com.lucas.cartv.STOP"

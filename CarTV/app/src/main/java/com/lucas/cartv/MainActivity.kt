@@ -3,7 +3,18 @@ package com.lucas.cartv
 import android.Manifest
 import android.content.pm.ActivityInfo
 import android.graphics.Color
+import android.app.PictureInPictureParams
+import android.app.RemoteAction
+import android.graphics.Rect
+import android.graphics.drawable.Icon
+import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.util.Rational
+import android.view.KeyEvent
+import org.json.JSONObject
+import org.json.JSONTokener
 import android.os.SystemClock
 import android.view.Gravity
 import android.view.View
@@ -35,6 +46,59 @@ class MainActivity : AppCompatActivity() {
     private var fullscreenView: View? = null
     private var fullscreenCb: WebChromeClient.CustomViewCallback? = null
 
+    // Miniatura (picture-in-picture)
+    private val handler = Handler(Looper.getMainLooper())
+    private var videoRect: Rect? = null
+    private var phonePlaying = false
+    private val ticker = object : Runnable {
+        override fun run() {
+            if (!isInPictureInPictureMode) web.evaluateJavascript(RECT_JS) { raw ->
+                try {
+                    val o = JSONObject(JSONTokener(raw).nextValue() as String)
+                    val d = o.getDouble("d"); val loc = IntArray(2).also { web.getLocationInWindow(it) }
+                    val r = Rect((o.getDouble("x") * d).toInt() + loc[0], (o.getDouble("y") * d).toInt() + loc[1],
+                        ((o.getDouble("x") + o.getDouble("w")) * d).toInt() + loc[0], ((o.getDouble("y") + o.getDouble("h")) * d).toInt() + loc[1])
+                    videoRect = r.takeIf { it.width() > 0 && it.height() > 0 && fullscreenView == null }
+                    phonePlaying = o.getBoolean("p")
+                } catch (_: Exception) { videoRect = null; phonePlaying = false }
+                updatePip()
+            }
+            handler.postDelayed(this, 1000)
+        }
+    }
+
+    /** Só entra em miniatura se o vídeo tocando é o do celular (o do carro continua independente). */
+    private fun canPip() = phonePlaying && PlayerHost.carWeb == null
+
+    private fun pipParams(): PictureInPictureParams {
+        val b = PictureInPictureParams.Builder()
+        val r = videoRect
+        val ratio = if (r != null) (r.width().toDouble() / r.height()).coerceIn(0.5, 2.3) else 16.0 / 9
+        b.setAspectRatio(Rational((ratio * 1000).toInt(), 1000))
+        if (r != null) b.setSourceRectHint(r)
+        fun act(icon: Int, title: String, key: Int) =
+            RemoteAction(Icon.createWithResource(this, icon), title, title, PlaybackService.keyPending(this, key))
+        b.setActions(listOf(
+            act(android.R.drawable.ic_media_previous, "Anterior", KeyEvent.KEYCODE_MEDIA_PREVIOUS),
+            if (phonePlaying) act(android.R.drawable.ic_media_pause, "Pausar", KeyEvent.KEYCODE_MEDIA_PAUSE)
+            else act(android.R.drawable.ic_media_play, "Tocar", KeyEvent.KEYCODE_MEDIA_PLAY),
+            act(android.R.drawable.ic_media_next, "Próximo", KeyEvent.KEYCODE_MEDIA_NEXT)))
+        if (Build.VERSION.SDK_INT >= 31) b.setAutoEnterEnabled(canPip())
+        return b.build()
+    }
+
+    private fun updatePip() { try { setPictureInPictureParams(pipParams()) } catch (_: Exception) { } }
+
+    override fun onUserLeaveHint() {
+        super.onUserLeaveHint()
+        if (Build.VERSION.SDK_INT < 31 && canPip()) try { enterPictureInPictureMode(pipParams()) } catch (_: Exception) { }
+    }
+
+    override fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean, newConfig: android.content.res.Configuration) {
+        super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
+        menuButton.visibility = if (isInPictureInPictureMode || fullscreenView != null) View.GONE else View.VISIBLE
+    }
+
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -64,18 +128,25 @@ class MainActivity : AppCompatActivity() {
         PhoneWeb.onHideFullscreen = { exitFullscreen() }
         ParkingMonitor.loadSettings(this)
         ParkingMonitor.start(this)
+        handler.post(ticker)
     }
 
     private fun showMenu() {
         val items = arrayOf("Enviar ao carro", "Início do YouTube", "Buscar ou colar link", "Configurações")
         AlertDialog.Builder(this).setItems(items) { _, i ->
             when (i) {
-                0 -> { PlayerHost.load(web.url ?: PlayerHost.HOME) }
+                0 -> sendToCar()
                 1 -> web.loadUrl(PlayerHost.HOME)
                 2 -> search()
                 3 -> settings()
             }
         }.show()
+    }
+
+    /** Manda o vídeo para o carro. Se o carro está conectado, pausa o do celular para não tocarem os dois. */
+    private fun sendToCar() {
+        PlayerHost.load(web.url ?: PlayerHost.HOME)
+        if (PlayerHost.carWeb != null) web.evaluateJavascript("document.querySelectorAll('video').forEach(function(v){v.pause()})", null)
     }
 
     private fun search() {
@@ -135,8 +206,13 @@ class MainActivity : AppCompatActivity() {
     override fun onStop() { PhoneWeb.backgroundedAt = SystemClock.elapsedRealtime(); super.onStop() }
 
     override fun onDestroy() {
+        handler.removeCallbacks(ticker)
         PhoneWeb.onShowFullscreen = null; PhoneWeb.onHideFullscreen = null
         (web.parent as? ViewGroup)?.removeView(web)
         super.onDestroy()
+    }
+
+    private companion object {
+        const val RECT_JS = "(function(){var v=document.querySelector('video');if(!v)return '';var r=v.getBoundingClientRect();return JSON.stringify({x:r.left,y:r.top,w:r.width,h:r.height,p:!v.paused,d:window.devicePixelRatio});})()"
     }
 }

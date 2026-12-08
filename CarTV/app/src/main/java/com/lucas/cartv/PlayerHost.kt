@@ -55,6 +55,17 @@ object PlayerHost {
             override fun onPageFinished(view: WebView, url: String) { if (view.tag == "car") currentUrl = url; view.evaluateJavascript(KEEP_ALIVE_JS, null); super.onPageFinished(view, url) }
         }
         web.webChromeClient = WebChromeClient()
+        // Se o próprio site oferecer um arquivo para baixar, baixa como um navegador.
+        web.setDownloadListener { url, ua, disposition, mime, _ ->
+            val ctx = web.context.applicationContext
+            val req = android.app.DownloadManager.Request(android.net.Uri.parse(url))
+                .setMimeType(mime).addRequestHeader("User-Agent", ua)
+                .addRequestHeader("Cookie", CookieManager.getInstance().getCookie(url) ?: "")
+                .setNotificationVisibility(android.app.DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+                .setDestinationInExternalPublicDir(android.os.Environment.DIRECTORY_DOWNLOADS, android.webkit.URLUtil.guessFileName(url, disposition, mime))
+            (ctx.getSystemService(Context.DOWNLOAD_SERVICE) as android.app.DownloadManager).enqueue(req)
+            android.widget.Toast.makeText(ctx, "Baixando…", android.widget.Toast.LENGTH_SHORT).show()
+        }
     }
 
     fun attach(context: Context, surface: Surface, width: Int, height: Int, dpi: Int) {
@@ -107,7 +118,7 @@ object PlayerHost {
         override fun onCreate(savedInstanceState: Bundle?) {
             super.onCreate(savedInstanceState)
             val root = FrameLayout(context)
-            val w = WebView(context).apply { tag = "car"; configure(this); loadUrl(currentUrl) }
+            val w = KeepAliveWebView(context).apply { tag = "car"; configure(this); loadUrl(currentUrl) }
             val o = TextView(context).apply {
                 setBackgroundColor(Color.BLACK); setTextColor(Color.WHITE); textSize = 28f
                 gravity = Gravity.CENTER; setPadding(48, 48, 48, 48)

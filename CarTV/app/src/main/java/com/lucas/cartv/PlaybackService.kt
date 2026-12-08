@@ -111,8 +111,11 @@ class PlaybackService : Service() {
     }
 
     private fun notification(): Notification {
-        fun act(icon: Int, label: String, action: Long) =
-            NotificationCompat.Action(icon, label, MediaButtonReceiver.buildMediaButtonPendingAction(this, action))
+        fun act(icon: Int, label: String, key: Int): NotificationCompat.Action {
+            val i = Intent(Intent.ACTION_MEDIA_BUTTON).setClass(this, PlaybackService::class.java)
+                .putExtra(Intent.EXTRA_KEY_EVENT, android.view.KeyEvent(android.view.KeyEvent.ACTION_DOWN, key))
+            return NotificationCompat.Action(icon, label, PendingIntent.getForegroundService(this, key, i, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
+        }
         val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
         val stop = PendingIntent.getService(this, 1, Intent(this, PlaybackService::class.java).setAction(ACTION_STOP), PendingIntent.FLAG_IMMUTABLE)
         return NotificationCompat.Builder(this, CHANNEL)
@@ -120,10 +123,10 @@ class PlaybackService : Service() {
             .setContentTitle(title).setContentText("CarTV")
             .setContentIntent(open).setOngoing(playing).setOnlyAlertOnce(true)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
-            .addAction(act(android.R.drawable.ic_media_previous, "Anterior", PlaybackStateCompat.ACTION_SKIP_TO_PREVIOUS))
-            .addAction(if (playing) act(android.R.drawable.ic_media_pause, "Pausar", PlaybackStateCompat.ACTION_PAUSE)
-                       else act(android.R.drawable.ic_media_play, "Tocar", PlaybackStateCompat.ACTION_PLAY))
-            .addAction(act(android.R.drawable.ic_media_next, "Próximo", PlaybackStateCompat.ACTION_SKIP_TO_NEXT))
+            .addAction(act(android.R.drawable.ic_media_previous, "Anterior", android.view.KeyEvent.KEYCODE_MEDIA_PREVIOUS))
+            .addAction(if (playing) act(android.R.drawable.ic_media_pause, "Pausar", android.view.KeyEvent.KEYCODE_MEDIA_PAUSE)
+                       else act(android.R.drawable.ic_media_play, "Tocar", android.view.KeyEvent.KEYCODE_MEDIA_PLAY))
+            .addAction(act(android.R.drawable.ic_media_next, "Próximo", android.view.KeyEvent.KEYCODE_MEDIA_NEXT))
             .addAction(android.R.drawable.ic_menu_close_clear_cancel, "Fechar", stop)
             .setStyle(MediaStyle().setMediaSession(session.sessionToken).setShowActionsInCompactView(0, 1, 2))
             .build()

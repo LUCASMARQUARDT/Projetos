@@ -21,5 +21,5 @@ Reproduz o YouTube (com a sua conta Premium, via o site oficial) na tela do Andr
 - O Google pode mudar o bloqueio de login em WebView.
 
 ## Modo banco de trás
-Caixa opcional no celular que ignora a trava de estacionado. Começa sempre desligada. Use só se o motorista
-não puder ver a tela.
+Vem **ligado por padrão**: o vídeo roda sem a trava de estacionado. Para reativar a trava, desligue a opção em
+Configurações no celular (a escolha fica salva). Com o modo desligado, valem a caixa "carro estacionado" e o GPS.

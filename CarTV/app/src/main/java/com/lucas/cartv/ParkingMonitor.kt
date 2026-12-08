@@ -27,9 +27,18 @@ object ParkingMonitor {
     private var gpsTime = 0L
     private var carSpeed: Float? = null
 
-    /** Opt-in: ignora a trava (tela usada só por passageiros). Sempre começa desligado. */
-    @Volatile var rearSeatMode = false; private set
-    fun setRearSeatMode(v: Boolean) { rearSeatMode = v; notifyChanged() }
+    /** Ignora a trava (tela usada só por passageiros). Ligado por padrão; desligue em Configurações. */
+    @Volatile var rearSeatMode = true; private set
+    private var prefs: android.content.SharedPreferences? = null
+
+    fun loadSettings(context: Context) {
+        prefs = context.applicationContext.getSharedPreferences("cartv", Context.MODE_PRIVATE)
+        rearSeatMode = prefs!!.getBoolean("rearSeatMode", true)
+    }
+
+    fun setRearSeatMode(v: Boolean) {
+        rearSeatMode = v; prefs?.edit()?.putBoolean("rearSeatMode", v)?.apply(); notifyChanged()
+    }
 
     val allowed: Boolean
         get() {
@@ -69,6 +78,7 @@ object ParkingMonitor {
 
     @SuppressLint("MissingPermission")
     fun start(context: Context) {
+        if (prefs == null) loadSettings(context)
         if (started) return
         val lm = context.applicationContext.getSystemService(Context.LOCATION_SERVICE) as LocationManager
         try {

@@ -31,9 +31,18 @@ class MainActivity : AppCompatActivity() {
             text = "Confirmo: carro estacionado (freio de mão puxado)"
             setOnCheckedChangeListener { _, v -> ParkingMonitor.setUserConfirmed(v) }
         }
-        val rear = CheckBox(this).apply {
-            text = "Modo banco de trás: ignorar a trava (só se o motorista não puder ver a tela)"
-            setOnCheckedChangeListener { _, v -> ParkingMonitor.setRearSeatMode(v) }
+        val settings = Button(this).apply {
+            text = "Configurações"
+            setOnClickListener {
+                val box = CheckBox(this@MainActivity).apply {
+                    text = "Modo banco de trás (ignora a trava de estacionado)"
+                    isChecked = ParkingMonitor.rearSeatMode; setPadding(32, 32, 32, 32)
+                }
+                androidx.appcompat.app.AlertDialog.Builder(this@MainActivity)
+                    .setTitle("Configurações").setView(box)
+                    .setPositiveButton("Salvar") { _, _ -> ParkingMonitor.setRearSeatMode(box.isChecked) }
+                    .setNegativeButton("Cancelar", null).show()
+            }
         }
         val url = EditText(this).apply {
             hint = "Buscar ou colar link"; setSingleLine(); imeOptions = EditorInfo.IME_ACTION_GO
@@ -46,9 +55,10 @@ class MainActivity : AppCompatActivity() {
 
         setContentView(LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            addView(url); addView(send); addView(parked); addView(rear); addView(status)
+            addView(url); addView(send); addView(parked); addView(settings); addView(status)
             addView(web, LinearLayout.LayoutParams(-1, 0, 1f))
         })
+        ParkingMonitor.loadSettings(this)
         ParkingMonitor.start(this)
         ParkingMonitor.addListener(gate); gate()
     }

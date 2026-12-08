@@ -114,6 +114,13 @@ object PlayerHost {
             }
             root.addView(w, ViewGroup.LayoutParams(-1, -1))
             root.addView(o, ViewGroup.LayoutParams(-1, -1))
+            w.webChromeClient = object : WebChromeClient() {
+                private var custom: android.view.View? = null
+                override fun onShowCustomView(view: android.view.View, cb: CustomViewCallback) {
+                    custom = view; root.addView(view, ViewGroup.LayoutParams(-1, -1)); o.bringToFront()
+                }
+                override fun onHideCustomView() { custom?.let { root.removeView(it) }; custom = null }
+            }
             setContentView(root)
             web = w; overlay = o
             applyGate()

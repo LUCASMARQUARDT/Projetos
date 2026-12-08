@@ -1,0 +1,115 @@
+package com.lucas.cartv
+
+import android.app.Presentation
+import android.content.Context
+import android.graphics.Color
+import android.hardware.display.DisplayManager
+import android.hardware.display.VirtualDisplay
+import android.os.Bundle
+import android.os.SystemClock
+import android.view.Gravity
+import android.view.MotionEvent
+import android.view.Surface
+import android.view.ViewGroup
+import android.webkit.CookieManager
+import android.webkit.WebChromeClient
+import android.webkit.WebSettings
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import android.widget.FrameLayout
+import android.widget.TextView
+
+/** Leva um WebView (YouTube) para a Surface da tela do carro. Cookies/login são compartilhados com o celular. */
+object PlayerHost {
+    const val HOME = "https://m.youtube.com"
+    var currentUrl = HOME; private set
+
+    private var display: VirtualDisplay? = null
+    private var presentation: CarPresentation? = null
+    private var appContext: Context? = null
+    private val listener: () -> Unit = { applyGate() }
+
+    /** User-Agent sem o marcador "; wv", senão o Google bloqueia o login. */
+    fun browserUserAgent(default: String) =
+        default.replace("; wv", "").replace(Regex("Version/\\d+\\.\\d+ "), "")
+
+    fun configure(web: WebView) {
+        web.settings.apply {
+            javaScriptEnabled = true
+            domStorageEnabled = true
+            mediaPlaybackRequiresUserGesture = false
+            mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
+            userAgentString = browserUserAgent(userAgentString)
+        }
+        CookieManager.getInstance().apply {
+            setAcceptCookie(true); setAcceptThirdPartyCookies(web, true)
+        }
+        web.webViewClient = object : WebViewClient() {
+            override fun onPageFinished(view: WebView, url: String) { if (view.tag == "car") currentUrl = url; super.onPageFinished(view, url) }
+        }
+        web.webChromeClient = WebChromeClient()
+    }
+
+    fun attach(context: Context, surface: Surface, width: Int, height: Int, dpi: Int) {
+        detach()
+        appContext = context.applicationContext
+        val dm = context.getSystemService(Context.DISPLAY_SERVICE) as DisplayManager
+        val flags = DisplayManager.VIRTUAL_DISPLAY_FLAG_OWN_CONTENT_ONLY or DisplayManager.VIRTUAL_DISPLAY_FLAG_PRESENTATION
+        display = dm.createVirtualDisplay("CarTV", width, height, dpi, surface, flags)
+        presentation = CarPresentation(context.applicationContext, display!!.display).also { it.show() }
+        ParkingMonitor.addListener(listener)
+    }
+
+    fun detach() {
+        ParkingMonitor.removeListener(listener)
+        presentation?.dismiss(); presentation = null
+        display?.release(); display = null
+    }
+
+    fun load(url: String) { currentUrl = url; presentation?.web?.loadUrl(url) }
+    fun goBack() { presentation?.web?.takeIf { it.canGoBack() }?.goBack() }
+    fun home() = load(HOME)
+
+    fun click(x: Float, y: Float) {
+        val w = presentation?.web ?: return
+        if (!ParkingMonitor.allowed) return
+        val t = SystemClock.uptimeMillis()
+        listOf(MotionEvent.ACTION_DOWN to t, MotionEvent.ACTION_UP to t + 60).forEach { (a, time) ->
+            val ev = MotionEvent.obtain(t, time, a, x, y, 0)
+            w.dispatchTouchEvent(ev); ev.recycle()
+        }
+    }
+
+    fun scroll(dx: Float, dy: Float) {
+        if (ParkingMonitor.allowed) presentation?.web?.scrollBy(dx.toInt(), dy.toInt())
+    }
+
+    private fun applyGate() {
+        val p = presentation ?: return
+        val ok = ParkingMonitor.allowed
+        p.overlay?.apply {
+            visibility = if (ok) android.view.View.GONE else android.view.View.VISIBLE
+            text = ParkingMonitor.reason
+        }
+        if (!ok) p.web?.apply { evaluateJavascript("document.querySelectorAll('video').forEach(v=>v.pause())", null) }
+    }
+
+    private class CarPresentation(ctx: Context, d: android.view.Display) : Presentation(ctx, d) {
+        var web: WebView? = null
+        var overlay: TextView? = null
+        override fun onCreate(savedInstanceState: Bundle?) {
+            super.onCreate(savedInstanceState)
+            val root = FrameLayout(context)
+            val w = WebView(context).apply { tag = "car"; configure(this); loadUrl(currentUrl) }
+            val o = TextView(context).apply {
+                setBackgroundColor(Color.BLACK); setTextColor(Color.WHITE); textSize = 28f
+                gravity = Gravity.CENTER; setPadding(48, 48, 48, 48)
+            }
+            root.addView(w, ViewGroup.LayoutParams(-1, -1))
+            root.addView(o, ViewGroup.LayoutParams(-1, -1))
+            setContentView(root)
+            web = w; overlay = o
+            applyGate()
+        }
+    }
+}

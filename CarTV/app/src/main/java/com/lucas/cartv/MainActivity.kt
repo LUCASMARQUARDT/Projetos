@@ -19,7 +19,7 @@ import androidx.core.app.ActivityCompat
 class MainActivity : AppCompatActivity() {
     private lateinit var web: WebView
     private lateinit var status: TextView
-    private val gate: () -> Unit = { status.text = if (ParkingMonitor.allowed) "Liberado: carro parado." else ParkingMonitor.reason }
+    private val gate: () -> Unit = { status.text = if (ParkingMonitor.allowed) (if (ParkingMonitor.rearSeatMode) "Liberado: modo banco de trás." else "Liberado: carro parado.") else ParkingMonitor.reason }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -30,6 +30,10 @@ class MainActivity : AppCompatActivity() {
         val parked = CheckBox(this).apply {
             text = "Confirmo: carro estacionado (freio de mão puxado)"
             setOnCheckedChangeListener { _, v -> ParkingMonitor.setUserConfirmed(v) }
+        }
+        val rear = CheckBox(this).apply {
+            text = "Modo banco de trás: ignorar a trava (só se o motorista não puder ver a tela)"
+            setOnCheckedChangeListener { _, v -> ParkingMonitor.setRearSeatMode(v) }
         }
         val url = EditText(this).apply {
             hint = "Buscar ou colar link"; setSingleLine(); imeOptions = EditorInfo.IME_ACTION_GO
@@ -42,7 +46,7 @@ class MainActivity : AppCompatActivity() {
 
         setContentView(LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            addView(url); addView(send); addView(parked); addView(status)
+            addView(url); addView(send); addView(parked); addView(rear); addView(status)
             addView(web, LinearLayout.LayoutParams(-1, 0, 1f))
         })
         ParkingMonitor.start(this)

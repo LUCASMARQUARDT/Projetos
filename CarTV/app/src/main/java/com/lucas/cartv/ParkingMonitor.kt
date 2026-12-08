@@ -27,8 +27,13 @@ object ParkingMonitor {
     private var gpsTime = 0L
     private var carSpeed: Float? = null
 
+    /** Opt-in: ignora a trava (tela usada só por passageiros). Sempre começa desligado. */
+    @Volatile var rearSeatMode = false; private set
+    fun setRearSeatMode(v: Boolean) { rearSeatMode = v; notifyChanged() }
+
     val allowed: Boolean
         get() {
+            if (rearSeatMode) return true
             val gpsFresh = SystemClock.elapsedRealtime() - gpsTime < GPS_STALE_MS
             val gpsOk = gpsFresh && (gpsSpeed ?: Float.MAX_VALUE) < STOPPED_MS
             val carOk = carSpeed?.let { it < 0.3f } ?: true

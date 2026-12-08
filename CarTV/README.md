@@ -19,3 +19,7 @@ Reproduz o YouTube (com a sua conta Premium, via o site oficial) na tela do Andr
 - Não é distribuível na Play Store (a política do Android Auto não permite vídeo): só sideload.
 - Não foi compilado/testado em dispositivo ainda; o suporte a `Surface` por apps não-navegação varia com a versão do Android Auto.
 - O Google pode mudar o bloqueio de login em WebView.
+
+## Modo banco de trás
+Caixa opcional no celular que ignora a trava de estacionado. Começa sempre desligada. Use só se o motorista
+não puder ver a tela.

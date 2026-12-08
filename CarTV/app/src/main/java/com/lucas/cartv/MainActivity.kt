@@ -51,17 +51,21 @@ class MainActivity : AppCompatActivity() {
                 web.loadUrl(if (t.startsWith("http")) t else "https://m.youtube.com/results?search_query=" + android.net.Uri.encode(t)); true
             }
         }
+        val home = Button(this).apply { text = "Início do YouTube"; setOnClickListener { web.loadUrl(PlayerHost.HOME) } }
         val send = Button(this).apply { text = "Enviar ao carro"; setOnClickListener { PlayerHost.load(web.url ?: PlayerHost.HOME) } }
 
         setContentView(LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            addView(url); addView(send); addView(parked); addView(settings); addView(status)
+            addView(url); addView(home); addView(send); addView(parked); addView(settings); addView(status)
             addView(web, LinearLayout.LayoutParams(-1, 0, 1f))
         })
         ParkingMonitor.loadSettings(this)
         ParkingMonitor.start(this)
         ParkingMonitor.addListener(gate); gate()
     }
+
+    @Deprecated("Deprecated in Java")
+    override fun onBackPressed() { if (web.canGoBack()) web.goBack() else @Suppress("DEPRECATION") super.onBackPressed() }
 
     override fun onDestroy() { ParkingMonitor.removeListener(gate); super.onDestroy() }
 }

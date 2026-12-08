@@ -31,6 +31,7 @@ class PlaybackService : Service() {
     private var wake: PowerManager.WakeLock? = null
     private var title = "CarTV"
     private var playing = false
+    private var userPaused = false
     private var posMs = 0L
     private var durMs = 0L
 
@@ -40,7 +41,11 @@ class PlaybackService : Service() {
                 try {
                     val o = JSONObject(JSONTokener(raw).nextValue() as String)
                     title = o.getString("t").removeSuffix(" - YouTube").ifBlank { "CarTV" }
+                    val was = playing
                     playing = o.getBoolean("p")
+                    if (playing) userPaused = false
+                    if (was && !playing && !userPaused && android.os.SystemClock.elapsedRealtime() - PhoneWeb.backgroundedAt < 4000)
+                        js("var v=document.querySelector('video');v&&v.play()")
                     posMs = (o.getDouble("c") * 1000).toLong()
                     durMs = (o.getDouble("d") * 1000).toLong()
                     refresh()
@@ -56,8 +61,8 @@ class PlaybackService : Service() {
         nm.createNotificationChannel(NotificationChannel(CHANNEL, "Reprodução", NotificationManager.IMPORTANCE_LOW))
         session = MediaSessionCompat(this, "CarTV").apply {
             setCallback(object : MediaSessionCompat.Callback() {
-                override fun onPlay() = js("var v=document.querySelector('video');v&&v.play()")
-                override fun onPause() = js("var v=document.querySelector('video');v&&v.pause()")
+                override fun onPlay() { userPaused = false; js("var v=document.querySelector('video');v&&v.play()") }
+                override fun onPause() { userPaused = true; js("var v=document.querySelector('video');v&&v.pause()") }
                 override fun onSkipToNext() = js(NEXT_JS)
                 override fun onSkipToPrevious() = js(PREV_JS)
                 override fun onSeekTo(pos: Long) = js("var v=document.querySelector('video');v&&(v.currentTime=${pos / 1000.0})")

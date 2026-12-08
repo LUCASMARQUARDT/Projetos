@@ -9,20 +9,28 @@
 <title>Leitor PDF</title>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;height:100%;background:#303134;color:#eee;font-family:system-ui,sans-serif;overscroll-behavior:none}
-#bar{position:fixed;top:0;left:0;right:0;z-index:10;display:flex;gap:6px;align-items:center;padding:6px 8px;background:#202124;overflow-x:auto;box-shadow:0 2px 6px #0008}
-#bar button,#bar label.b{flex:none;min-width:44px;height:44px;border:0;border-radius:10px;background:#3c4043;color:#eee;font-size:20px;display:flex;align-items:center;justify-content:center;padding:0 10px;cursor:pointer}
+html,body{margin:0;-webkit-touch-callout:none;height:100%;background:#303134;color:#eee;font-family:system-ui,sans-serif;overscroll-behavior:none}
+#bar{position:fixed;top:0;left:0;right:0;z-index:10;background:#202124;box-shadow:0 2px 6px #0008;user-select:none;-webkit-user-select:none}
+#r1{display:flex;gap:4px;align-items:center;padding:6px;height:56px}
+#r1>*{flex:1 1 0;min-width:0}
+#r1 button,#r1 label.b{font-size:18px}
+#r2{position:absolute;top:56px;left:0;right:0;z-index:-1;display:flex;gap:12px;align-items:center;justify-content:center;padding:8px 10px;background:#202124;box-shadow:0 4px 8px #0008;transform:translateY(-12px);opacity:0;pointer-events:none;transition:.15s}
+#bar.open #r2{transform:none;opacity:1;pointer-events:auto}
+#bar button,#bar label.b{height:44px;border:0;border-radius:10px;background:#3c4043;color:#eee;font-size:20px;display:flex;align-items:center;justify-content:center;padding:0;cursor:pointer}
+#r1 #share{flex:1.5 1 0;background:#1e8e3e;color:#fff}
+#r1 #share:disabled{background:#3c4043}
 #bar button.on{background:#8ab4f8;color:#202124}
 #bar button:disabled{opacity:.35}
-#bar input[type=color]{width:36px;height:36px;border:0;background:none;padding:0;flex:none}
-#bar input[type=range]{width:80px;flex:none}
-.sep{width:1px;height:28px;background:#555;flex:none}
-#pg{flex:none;font-size:14px;min-width:60px;text-align:center}
+#bar input[type=color]{width:44px;height:44px;border:0;background:none;padding:0;flex:none}
+#bar input[type=range]{width:120px;flex:none}
+#r2 button{width:44px;flex:none}
+#pg{font-size:14px;min-width:60px;text-align:center}
+#cur{position:fixed;left:0;top:0;pointer-events:none;border:2px solid #555;border-radius:50%;z-index:30;display:none;box-shadow:0 0 0 1px #fff9}
+#cur::after{content:"";position:absolute;left:50%;top:50%;width:3px;height:3px;margin:-1.5px;border-radius:50%;background:currentColor}
 #view{position:absolute;top:56px;bottom:0;left:0;right:0;overflow:auto;padding:8px 0 40px;-webkit-overflow-scrolling:touch}
 .page{position:relative;margin:0 auto 10px;background:#fff;box-shadow:0 1px 6px #000a}
 .page canvas{display:block;position:absolute;top:0;left:0;width:100%;height:100%}
 .page canvas.ink{touch-action:none}
-body.tool .page canvas.ink{touch-action:none}
 #empty{text-align:center;margin-top:20vh;padding:20px}
 #empty h1{font-size:22px}
 #empty .big{display:inline-block;margin-top:12px;padding:14px 24px;background:#8ab4f8;color:#202124;border-radius:12px;font-weight:600;font-size:18px;cursor:pointer}
@@ -32,22 +40,25 @@ body.tool .page canvas.ink{touch-action:none}
 </head>
 <body>
 <div id="bar">
+ <div id="r1">
   <label class="b" title="Abrir PDF">📂<input id="file" type="file" accept="application/pdf" hidden></label>
-  <div class="sep"></div>
   <button id="t-view" class="on" title="Ler / rolar">👆</button>
   <button id="t-pen" title="Caneta">✏️</button>
   <button id="t-hl" title="Marca-texto">🖍️</button>
   <button id="t-er" title="Borracha">🧽</button>
-  <input id="color" type="color" value="#d32f2f" title="Cor">
-  <input id="size" type="range" min="1" max="30" value="3" title="Espessura">
-  <div class="sep"></div>
   <button id="undo" title="Desfazer" disabled>↩️</button>
   <button id="redo" title="Refazer" disabled>↪️</button>
-  <div class="sep"></div>
+  <button id="share" title="Compartilhar PDF anotado" disabled>📤</button>
+  <button id="save" title="Salvar PDF anotado em Downloads" disabled>💾</button>
+  <button id="more" title="Mais opções (ou passe a S Pen sobre o menu)">⋯</button>
+ </div>
+ <div id="r2">
+  <input id="color" type="color" value="#d32f2f" title="Cor">
+  <input id="size" type="range" min="1" max="30" value="3" title="Espessura">
   <button id="zout">➖</button><span id="pg">–</span><button id="zin">➕</button>
-  <div class="sep"></div>
-  <button id="save" title="Salvar PDF anotado" disabled>💾</button>
+ </div>
 </div>
+<div id="cur"></div>
 <div id="view">
   <div id="empty"><h1>📄 Leitor PDF</h1><p>Grátis, funciona offline.<br>Use a S Pen para escrever e marcar o texto.</p>
   <label class="big">Abrir PDF<input id="file2" type="file" accept="application/pdf" hidden></label></div>
@@ -73,7 +84,7 @@ async function openFile(f){
   bytes=new Uint8Array(await f.arrayBuffer());name=f.name;
   try{pdf=await pdfjs.getDocument({data:bytes.slice()}).promise}catch(e){toast('Não foi possível abrir o PDF');return}
   for(const k in strokes)delete strokes[k];hist.length=0;redoS.length=0;upd();
-  $('save').disabled=false;zoom=1;await build();setTool('view');
+  $('save').disabled=$('share').disabled=false;zoom=1;await build();setTool('view');
 }
 $('file').onchange=e=>openFile(e.target.files[0]);
 $('file2').onchange=e=>openFile(e.target.files[0]);
@@ -118,6 +129,8 @@ function drawStroke(x,s,W){
   for(const q of s.pts.slice(1))x.lineTo(q[0]*W,q[1]*W);
   x.stroke();x.restore();
 }
+// botão lateral da S Pen (barrel=2) ou ponta borracha (32/5) apaga
+const penBtn=e=>e.pointerType==='pen'&&((e.buttons&34)||e.button===5);
 function bindInk(p){
   const el=p.ink;let cur=null,erasing=false;
   const pos=e=>{const r=el.getBoundingClientRect();return[(e.clientX-r.left)/r.width,(e.clientY-r.top)/r.width]}; // x e y normalizados pela largura
@@ -125,8 +138,8 @@ function bindInk(p){
     if(tool==='view')return;
     // dedo para rolar, S Pen/mouse para desenhar
     if(e.pointerType==='touch')return;
-    el.setPointerCapture(e.pointerId);
-    if(tool==='er'){erasing=true;erase(p,pos(e));return}
+    try{el.setPointerCapture(e.pointerId)}catch(_){}
+    if(tool==='er'||penBtn(e)){erasing=true;erase(p,pos(e));return}
     const w=(tool==='hl'?Math.max(+$('size').value*3,14):+$('size').value)/p.cssW;
     cur={t:tool,c:$('color').value,w,pts:[pos(e)]};
     (strokes[p.n]??=[]).push(cur);
@@ -142,8 +155,7 @@ function bindInk(p){
     cur=null;erasing=false;
   };
   el.addEventListener('pointerup',end);el.addEventListener('pointercancel',end);
-  // botão da S Pen / borracha da caneta
-  el.addEventListener('pointerdown',e=>{if(e.pointerType==='pen'&&e.buttons&32){erasing=true}},true);
+  el.addEventListener('contextmenu',e=>e.preventDefault());
 }
 function erase(p,[x,y]){
   const L=strokes[p.n]||[],r=14/p.cssW;let ch=false;
@@ -182,7 +194,7 @@ view.addEventListener('scroll',pg_update,{passive:true});
 
 // salvar PDF com anotações
 const hex=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)/255);
-$('save').onclick=async()=>{
+async function exportPdf(mode){
   try{
     const {PDFDocument,rgb}=PDFLib;
     const doc=await PDFDocument.load(bytes,{ignoreEncryption:true});
@@ -200,10 +212,37 @@ $('save').onclick=async()=>{
     const blob=new Blob([out],{type:'application/pdf'});
     const fn=name.replace(/\.pdf$/i,'')+'-anotado.pdf';
     const file=new File([blob],fn,{type:'application/pdf'});
-    if(navigator.canShare?.({files:[file]})){try{await navigator.share({files:[file]});toast('Compartilhado');return}catch(e){if(e.name==='AbortError')return}}
+    if(mode==='share'){
+      if(navigator.canShare?.({files:[file]})){try{await navigator.share({files:[file],title:fn});return}catch(e){if(e.name==='AbortError')return;console.error(e)}}
+      toast('Compartilhar não disponível; baixando o arquivo');
+    }
     const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=fn;a.click();toast('Salvo em Downloads');
-  }catch(e){console.error(e);toast('Erro ao salvar')}
-};
+  }catch(e){console.error(e);toast('Erro ao exportar')}
+}
+$('save').onclick=()=>exportPdf('save');
+$('share').onclick=()=>exportPdf('share');
+// menu secundário: abre com a S Pen pairando sobre o menu (ou toque em ⋯)
+const bar=$('bar');let ct,pinned=false;
+const openBar=()=>{clearTimeout(ct);bar.classList.add('open')};
+const closeBar=()=>{if(pinned)return;clearTimeout(ct);ct=setTimeout(()=>bar.classList.remove('open'),1200)};
+bar.addEventListener('pointermove',e=>{if(e.pointerType==='pen'||e.pointerType==='mouse')openBar()});
+bar.addEventListener('pointerleave',closeBar);
+$('more').onclick=()=>{pinned=!pinned;bar.classList.toggle('open',pinned);$('more').classList.toggle('on',pinned)};
+// ponta da caneta na tela (como no Samsung Notes)
+const cur=$('cur');
+function showCur(e){
+  if(e.pointerType==='touch'){cur.style.display='none';return}
+  let d,col=$('color').value;
+  const er=tool==='er'||penBtn(e);
+  if(er){d=28;col='#888'}
+  else if(tool==='pen')d=Math.max(+$('size').value,6);
+  else if(tool==='hl')d=Math.max(+$('size').value*3,14);
+  else{d=8;col='#555'}
+  cur.style.cssText=`display:block;width:${d}px;height:${d}px;color:${col};border-color:${col};background:${er?'#fff3':col+'22'};transform:translate(${e.clientX-d/2}px,${e.clientY-d/2}px)`;
+}
+for(const t of ['pointermove','pointerdown'])document.addEventListener(t,showCur,{passive:true});
+document.addEventListener('pointerout',e=>{if(!e.relatedTarget)cur.style.display='none'});
+view.addEventListener('contextmenu',e=>e.preventDefault());
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
 window.addEventListener('resize',()=>{});
 </script>

@@ -25,6 +25,12 @@ não é afetado pelo app ir para segundo plano.
 O download offline do YouTube Premium é protegido por DRM e só existe no app oficial; este app não copia streams.
 Se o próprio site oferecer um arquivo para baixar, ele é baixado como em um navegador (pasta Downloads).
 
+## Aparecer no Android Auto (apps de fora da Play Store)
+O Android Auto esconde apps instalados por APK. Para o CarTV aparecer na central:
+1. Celular: Configurações > Android Auto > role até "Versão" e toque 10 vezes > confirme.
+2. Menu ⋮ (canto superior) > Configurações do desenvolvedor > ligue **Fontes desconhecidas**.
+3. Desconecte e reconecte o celular ao carro. Aparecem dois ícones: **CarTV Vídeo** (tela do carro) e **CarTV Áudio** (player de mídia).
+
 ## Instalar
 1. Baixe `CarTV.apk` em Releases (gerado pelo workflow) e instale no celular.
 2. Android Auto > toque 10x em "Versão" > menu ⋮ > Configurações do desenvolvedor > ative **Fontes desconhecidas**.

@@ -12,7 +12,19 @@ import org.json.JSONTokener
 object YtScraper {
     data class Item(val id: String, val title: String)
 
-    private const val JS = "(function(){var seen={},out=[];document.querySelectorAll('a[href*=\\"/watch?v=\\"]').forEach(function(a){var m=(a.getAttribute('href')||'').match(/[?&]v=([\\w-]{11})/);if(!m||seen[m[1]])return;var t=(a.getAttribute('aria-label')||a.innerText||'').trim();if(!t)return;seen[m[1]]=1;out.push({id:m[1],title:t.split('\\n')[0]});});return JSON.stringify(out.slice(0,30));})()"
+    private val JS = """
+        (function(){
+          var seen={}, out=[];
+          document.querySelectorAll('a[href*="/watch?v="]').forEach(function(a){
+            var m=(a.getAttribute('href')||'').match(/[?&]v=([\w-]{11})/);
+            if(!m||seen[m[1]])return;
+            var t=(a.getAttribute('aria-label')||a.innerText||'').trim();
+            if(!t)return;
+            seen[m[1]]=1; out.push({id:m[1],title:t.split('\n')[0]});
+          });
+          return JSON.stringify(out.slice(0,30));
+        })()
+    """.trimIndent()
 
     fun fetch(context: Context, url: String, callback: (List<Item>) -> Unit) {
         val main = Handler(Looper.getMainLooper())

@@ -46,6 +46,11 @@ Segundo a documentação de projetos que contornam isso (UnknownAuto), o Android
 Car App Library se o Android registrar que o app foi instalado pela Google Play; a opção "Fontes desconhecidas" não muda isso.
 O Diagnóstico mostra o campo "Instalado por". Se não for `com.android.vending`, esse é o motivo.
 
+## O que a documentação oficial diz (developer.android.com/training/cars)
+- Nenhuma categoria permite vídeo no Android Auto; "Media" não inclui vídeo. A categoria Vídeo é só do Android Automotive OS, e no Android Auto está em beta para parceiros.
+- A opção de desenvolvedor "Fontes desconhecidas" vale para apps de **mídia**, notificações e apps estacionados, mas **não** para apps da Car App Library (o CarTV Vídeo).
+- Android 15+ pode rodar apps estacionados direto na central (Activity com CAR_LAUNCHER); hoje só Jogos é suportado. O `CarActivity` é um experimento: o Diagnóstico mostra se a central chega a abri-la.
+
 ## Instalar
 1. Baixe `CarTV.apk` em Releases (gerado pelo workflow) e instale no celular.
 2. Android Auto > toque 10x em "Versão" > menu ⋮ > Configurações do desenvolvedor > ative **Fontes desconhecidas**.

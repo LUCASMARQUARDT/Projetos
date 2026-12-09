@@ -58,6 +58,18 @@
             </intent-filter>
         </receiver>
 
+        <!-- Experimento: app estacionado no Android Auto 15+ (CAR_LAUNCHER) -->
+        <activity
+            android:name=".CarActivity"
+            android:label="CarTV Tela"
+            android:exported="true"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.CAR_LAUNCHER" />
+            </intent-filter>
+        </activity>
+
         <activity
             android:name=".MainActivity"
             android:exported="true"

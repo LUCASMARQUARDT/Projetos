@@ -52,7 +52,7 @@ object PlayerHost {
             override fun onPageStarted(view: WebView, url: String, favicon: android.graphics.Bitmap?) {
                 view.evaluateJavascript(KEEP_ALIVE_JS, null); super.onPageStarted(view, url, favicon)
             }
-            override fun onPageFinished(view: WebView, url: String) { if (view.tag == "car") currentUrl = url; view.evaluateJavascript(KEEP_ALIVE_JS, null); super.onPageFinished(view, url) }
+            override fun onPageFinished(view: WebView, url: String) { if (view.tag == "car") { currentUrl = url; DiagLog.add("Página carregada no carro: ${url.take(60)}") }; view.evaluateJavascript(KEEP_ALIVE_JS, null); super.onPageFinished(view, url) }
         }
         web.webChromeClient = WebChromeClient()
         // Se o próprio site oferecer um arquivo para baixar, baixa como um navegador.
@@ -69,12 +69,19 @@ object PlayerHost {
     }
 
     fun attach(context: Context, surface: Surface, width: Int, height: Int, dpi: Int) {
+        DiagLog.init(context)
         detach()
         appContext = context.applicationContext
         val dm = context.getSystemService(Context.DISPLAY_SERVICE) as DisplayManager
         val flags = DisplayManager.VIRTUAL_DISPLAY_FLAG_OWN_CONTENT_ONLY or DisplayManager.VIRTUAL_DISPLAY_FLAG_PRESENTATION
-        display = dm.createVirtualDisplay("CarTV", width, height, dpi, surface, flags)
-        presentation = CarPresentation(context.applicationContext, display!!.display).also { it.show() }
+        try {
+            display = dm.createVirtualDisplay("CarTV", width, height, dpi, surface, flags)
+            presentation = CarPresentation(context.applicationContext, display!!.display).also { it.show() }
+            DiagLog.add("Tela virtual criada ($width x $height) e player no carro iniciado")
+        } catch (e: Throwable) {
+            DiagLog.add("ERRO ao criar a tela virtual: ${e.javaClass.simpleName}: ${e.message}")
+            detach(); return
+        }
         ParkingMonitor.addListener(listener)
         handoffFromPhone()
     }

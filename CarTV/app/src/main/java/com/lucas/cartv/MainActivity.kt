@@ -103,6 +103,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        DiagLog.init(this)
         window.statusBarColor = Color.BLACK
         window.navigationBarColor = Color.BLACK
         ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.POST_NOTIFICATIONS), 1)
@@ -132,13 +133,14 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun showMenu() {
-        val items = arrayOf("Enviar ao carro", "Início do YouTube", "Buscar ou colar link", "Configurações")
+        val items = arrayOf("Enviar ao carro", "Início do YouTube", "Buscar ou colar link", "Configurações", "Diagnóstico do carro")
         AlertDialog.Builder(this).setItems(items) { _, i ->
             when (i) {
                 0 -> sendToCar()
                 1 -> web.loadUrl(PlayerHost.HOME)
                 2 -> search()
                 3 -> settings()
+                4 -> diagnostics()
             }
         }.show()
     }
@@ -147,6 +149,20 @@ class MainActivity : AppCompatActivity() {
     private fun sendToCar() {
         PlayerHost.load(web.url ?: PlayerHost.HOME)
         if (PlayerHost.carWeb != null) web.evaluateJavascript("document.querySelectorAll('video').forEach(function(v){v.pause()})", null)
+    }
+
+    private fun diagnostics() {
+        val text = android.widget.TextView(this).apply {
+            textSize = 12f; setTextIsSelectable(true); setPadding(dp(20), dp(12), dp(20), dp(12)); text = DiagLog.report(this@MainActivity)
+        }
+        AlertDialog.Builder(this).setTitle("Diagnóstico do carro").setView(android.widget.ScrollView(this).apply { addView(text) })
+            .setPositiveButton("Copiar") { _, _ ->
+                val cm = getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                cm.setPrimaryClip(android.content.ClipData.newPlainText("CarTV", DiagLog.report(this)))
+                android.widget.Toast.makeText(this, "Copiado. Cole na conversa.", android.widget.Toast.LENGTH_SHORT).show()
+            }
+            .setNeutralButton("Limpar") { _, _ -> DiagLog.clear() }
+            .setNegativeButton("Fechar", null).show()
     }
 
     private fun search() {

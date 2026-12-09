@@ -76,6 +76,23 @@ object PlayerHost {
         display = dm.createVirtualDisplay("CarTV", width, height, dpi, surface, flags)
         presentation = CarPresentation(context.applicationContext, display!!.display).also { it.show() }
         ParkingMonitor.addListener(listener)
+        handoffFromPhone()
+    }
+
+    /** Se um vídeo está tocando no celular, continua no carro do mesmo ponto e pausa o do celular. */
+    private fun handoffFromPhone() {
+        val phone = PhoneWeb.current ?: return
+        phone.evaluateJavascript("(function(){var v=document.querySelector('video');return JSON.stringify({u:location.href,t:v?Math.floor(v.currentTime):0,p:v?!v.paused:false});})()") { raw ->
+            try {
+                val o = org.json.JSONObject(org.json.JSONTokener(raw).nextValue() as String)
+                val u = o.getString("u")
+                if (u.contains("/watch") && o.getBoolean("p")) {
+                    val clean = u.replace(Regex("[&?]t=\\d+s?"), "")
+                    load(clean + (if (clean.contains("?")) "&" else "?") + "t=" + o.getInt("t") + "s")
+                    phone.evaluateJavascript("document.querySelectorAll('video').forEach(function(v){v.pause()})", null)
+                }
+            } catch (_: Exception) { }
+        }
     }
 
     fun detach() {

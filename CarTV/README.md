@@ -31,6 +31,11 @@ O Android Auto esconde apps instalados por APK. Para o CarTV aparecer na central
 2. Menu ⋮ (canto superior) > Configurações do desenvolvedor > ligue **Fontes desconhecidas**.
 3. Desconecte e reconecte o celular ao carro. Aparecem dois ícones: **CarTV Vídeo** (tela do carro) e **CarTV Áudio** (player de mídia).
 
+## Como usar no carro
+- **CarTV Áudio** (igual ao YouTube Music): navegue por Início, Inscrições e Histórico, use a busca da central ou diga "tocar ... no CarTV". O vídeo escolhido começa a tocar.
+- **CarTV Vídeo:** abra para ver na tela do carro o mesmo vídeo, do ponto em que estava. O vídeo só é mostrado se a trava permitir (Configurações no celular).
+- As listas e a busca leem as páginas do YouTube na conta logada no app; se o site mudar, a lista pode vir vazia.
+
 ## Instalar
 1. Baixe `CarTV.apk` em Releases (gerado pelo workflow) e instale no celular.
 2. Android Auto > toque 10x em "Versão" > menu ⋮ > Configurações do desenvolvedor > ative **Fontes desconhecidas**.

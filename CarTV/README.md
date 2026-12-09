@@ -36,6 +36,16 @@ O Android Auto esconde apps instalados por APK. Para o CarTV aparecer na central
 - **CarTV Vídeo:** abra para ver na tela do carro o mesmo vídeo, do ponto em que estava. O vídeo só é mostrado se a trava permitir (Configurações no celular).
 - As listas e a busca leem as páginas do YouTube na conta logada no app; se o site mudar, a lista pode vir vazia.
 
+## Diagnóstico
+No celular: botão ⋮ do app > **Diagnóstico do carro**. Mostra a versão do Android e do Android Auto, quem instalou o app,
+e o que aconteceu no carro (serviço iniciado, superfície recebida, tela virtual, página carregada, toques, erros).
+Toque em **Copiar** e cole na conversa.
+
+## Por que o CarTV Vídeo pode não aparecer
+Segundo a documentação de projetos que contornam isso (UnknownAuto), o Android Auto só executa apps feitos com a
+Car App Library se o Android registrar que o app foi instalado pela Google Play; a opção "Fontes desconhecidas" não muda isso.
+O Diagnóstico mostra o campo "Instalado por". Se não for `com.android.vending`, esse é o motivo.
+
 ## Instalar
 1. Baixe `CarTV.apk` em Releases (gerado pelo workflow) e instale no celular.
 2. Android Auto > toque 10x em "Versão" > menu ⋮ > Configurações do desenvolvedor > ative **Fontes desconhecidas**.

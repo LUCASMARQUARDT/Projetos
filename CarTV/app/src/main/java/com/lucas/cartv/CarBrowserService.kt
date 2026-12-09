@@ -9,11 +9,14 @@ import androidx.media.MediaBrowserServiceCompat
 class CarBrowserService : MediaBrowserServiceCompat() {
     override fun onCreate() {
         super.onCreate()
+        DiagLog.init(this)
         sessionToken = CarSession.get(this).sessionToken
     }
 
-    override fun onGetRoot(clientPackageName: String, clientUid: Int, rootHints: Bundle?) =
-        BrowserRoot("root", Bundle().apply { putBoolean("android.media.browse.SEARCH_SUPPORTED", true) })
+    override fun onGetRoot(clientPackageName: String, clientUid: Int, rootHints: Bundle?): BrowserRoot {
+        DiagLog.add("CarTV Áudio: aberto por $clientPackageName")
+        return BrowserRoot("root", Bundle().apply { putBoolean("android.media.browse.SEARCH_SUPPORTED", true) })
+    }
 
     private fun folder(id: String, title: String) = MediaBrowserCompat.MediaItem(
         MediaDescriptionCompat.Builder().setMediaId(id).setTitle(title).build(), MediaBrowserCompat.MediaItem.FLAG_BROWSABLE)
@@ -35,7 +38,7 @@ class CarBrowserService : MediaBrowserServiceCompat() {
             else -> { result.sendResult(mutableListOf()); return }
         }
         result.detach()
-        YtScraper.fetch(this, url) { items -> result.sendResult(items.map { video(it) }.toMutableList()) }
+        YtScraper.fetch(this, url) { items -> DiagLog.add("Lista '$parentId': ${items.size} vídeos"); result.sendResult(items.map { video(it) }.toMutableList()) }
     }
 
     override fun onSearch(query: String, extras: Bundle?, result: Result<MutableList<MediaBrowserCompat.MediaItem>>) {

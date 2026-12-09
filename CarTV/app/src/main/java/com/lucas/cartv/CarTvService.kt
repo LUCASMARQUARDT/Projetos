@@ -16,13 +16,15 @@ import androidx.car.app.CarContext
 import android.content.Intent
 
 class CarTvService : CarAppService() {
+    override fun onCreate() { super.onCreate(); DiagLog.init(this); DiagLog.add("CarTV Vídeo: o Android Auto iniciou o serviço") }
+
     override fun createHostValidator(): HostValidator =
         if (applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0) HostValidator.ALLOW_ALL_HOSTS_VALIDATOR
         else HostValidator.Builder(applicationContext)
             .addAllowedHosts(androidx.car.app.R.array.hosts_allowlist_sample).build()
 
     override fun onCreateSession(): Session = object : Session() {
-        override fun onCreateScreen(intent: Intent): Screen = PlayerScreen(carContext)
+        override fun onCreateScreen(intent: Intent): Screen { DiagLog.add("CarTV Vídeo: tela criada no carro"); return PlayerScreen(carContext) }
     }
 }
 
@@ -32,10 +34,11 @@ class PlayerScreen(ctx: CarContext) : Screen(ctx) {
     private val surfaceCallback = object : SurfaceCallback {
         override fun onSurfaceAvailable(c: SurfaceContainer) {
             val s = c.surface ?: return
+            DiagLog.add("Superfície do carro disponível: ${c.width}x${c.height} dpi ${c.dpi}")
             PlayerHost.attach(carContext, s, c.width, c.height, c.dpi)
         }
-        override fun onSurfaceDestroyed(c: SurfaceContainer) = PlayerHost.detach()
-        override fun onClick(x: Float, y: Float) = PlayerHost.click(x, y)
+        override fun onSurfaceDestroyed(c: SurfaceContainer) { DiagLog.add("Superfície do carro destruída"); PlayerHost.detach() }
+        override fun onClick(x: Float, y: Float) { DiagLog.add("Toque na tela do carro (${x.toInt()},${y.toInt()})"); PlayerHost.click(x, y) }
         override fun onScroll(dx: Float, dy: Float) = PlayerHost.scroll(dx, dy)
     }
 

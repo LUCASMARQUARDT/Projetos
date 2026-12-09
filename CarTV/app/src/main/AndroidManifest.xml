@@ -28,6 +28,17 @@
             android:resource="@xml/automotive_app_desc" />
         <meta-data android:name="androidx.car.app.minCarApiLevel" android:value="1" />
 
+        <!-- Caminho do CarStream: projeção do Android Auto (SDK antigo) -->
+        <service
+            android:name=".ProjectionService"
+            android:label="CarTV Projeção"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="com.google.android.gms.car.category.CATEGORY_PROJECTION" />
+            </intent-filter>
+        </service>
+
         <service
             android:name=".CarTvService"
             android:label="CarTV Vídeo"

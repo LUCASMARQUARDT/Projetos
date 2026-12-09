@@ -87,6 +87,7 @@ jobs:
         working-directory: ua
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
         run: |
           gh release delete unknownauto-audited --yes --cleanup-tag 2>/dev/null || true
           gh release create unknownauto-audited unknownauto.apk LICENSE \

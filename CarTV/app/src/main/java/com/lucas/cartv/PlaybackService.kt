@@ -20,6 +20,7 @@ import androidx.core.app.ServiceCompat
 import androidx.media.MediaBrowserServiceCompat
 import androidx.media.app.NotificationCompat.MediaStyle
 import android.support.v4.media.MediaBrowserCompat
+import android.support.v4.media.MediaDescriptionCompat
 import android.os.Bundle
 import androidx.media.session.MediaButtonReceiver
 import org.json.JSONObject
@@ -62,6 +63,11 @@ class PlaybackService : MediaBrowserServiceCompat() {
         nm.createNotificationChannel(NotificationChannel(CHANNEL, "Reprodução", NotificationManager.IMPORTANCE_LOW))
         session = MediaSessionCompat(this, "CarTV").apply {
             setCallback(object : MediaSessionCompat.Callback() {
+                override fun onPlayFromMediaId(mediaId: String?, extras: Bundle?) { if (mediaId != null) playVideo(mediaId) }
+                override fun onPlayFromSearch(query: String?, extras: Bundle?) {
+                    if (query.isNullOrBlank()) return
+                    YtScraper.fetch(this@PlaybackService, searchUrl(query)) { items -> items.firstOrNull()?.let { playVideo(it.id) } }
+                }
                 override fun onPlay() { userPaused = false; js("var v=document.querySelector('video');v&&v.play()") }
                 override fun onPause() { userPaused = true; js("var v=document.querySelector('video');v&&v.pause()") }
                 override fun onSkipToNext() = js(NEXT_JS)
@@ -86,10 +92,46 @@ class PlaybackService : MediaBrowserServiceCompat() {
     }
 
     // Faz o CarTV aparecer como app de mídia no Android Auto (tocar no player abre no carro, não no celular).
-    override fun onGetRoot(clientPackageName: String, clientUid: Int, rootHints: Bundle?) = BrowserRoot("cartv_root", null)
+    // ---- Navegação e busca no carro (estrutura de app de mídia, como o YouTube Music) ----
+    override fun onGetRoot(clientPackageName: String, clientUid: Int, rootHints: Bundle?) =
+        BrowserRoot("root", Bundle().apply { putBoolean("android.media.browse.SEARCH_SUPPORTED", true) })
 
-    override fun onLoadChildren(parentId: String, result: Result<MutableList<MediaBrowserCompat.MediaItem>>) =
-        result.sendResult(mutableListOf())
+    private fun folder(id: String, title: String) = MediaBrowserCompat.MediaItem(
+        MediaDescriptionCompat.Builder().setMediaId(id).setTitle(title).build(), MediaBrowserCompat.MediaItem.FLAG_BROWSABLE)
+
+    private fun video(i: YtScraper.Item) = MediaBrowserCompat.MediaItem(
+        MediaDescriptionCompat.Builder().setMediaId(i.id).setTitle(i.title)
+            .setIconUri(android.net.Uri.parse("https://i.ytimg.com/vi/${i.id}/hqdefault.jpg")).build(),
+        MediaBrowserCompat.MediaItem.FLAG_PLAYABLE)
+
+    override fun onLoadChildren(parentId: String, result: Result<MutableList<MediaBrowserCompat.MediaItem>>) {
+        val url = when (parentId) {
+            "root" -> {
+                result.sendResult(mutableListOf(folder("home", "Início"), folder("subs", "Inscrições"), folder("history", "Histórico")))
+                return
+            }
+            "home" -> "https://m.youtube.com/"
+            "subs" -> "https://m.youtube.com/feed/subscriptions"
+            "history" -> "https://m.youtube.com/feed/history"
+            else -> { result.sendResult(mutableListOf()); return }
+        }
+        result.detach()
+        YtScraper.fetch(this, url) { items -> result.sendResult(items.map { video(it) }.toMutableList()) }
+    }
+
+    override fun onSearch(query: String, extras: Bundle?, result: Result<MutableList<MediaBrowserCompat.MediaItem>>) {
+        result.detach()
+        YtScraper.fetch(this, searchUrl(query)) { items -> result.sendResult(items.map { video(it) }.toMutableList()) }
+    }
+
+    private fun searchUrl(q: String) = "https://m.youtube.com/results?search_query=" + android.net.Uri.encode(q)
+
+    /** Toca o vídeo: no player do carro se ele está aberto, senão no do celular (o CarTV Vídeo continua dali). */
+    private fun playVideo(id: String) {
+        val url = "https://m.youtube.com/watch?v=$id"
+        if (PlayerHost.carWeb != null) PlayerHost.load(url) else PhoneWeb.get(this).loadUrl(url)
+        userPaused = false
+    }
 
     override fun onDestroy() {
         main.removeCallbacks(poll)

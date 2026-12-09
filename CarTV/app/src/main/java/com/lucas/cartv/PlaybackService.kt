@@ -4,13 +4,11 @@ import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
-import android.app.Service
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.Handler
-import android.os.IBinder
 import android.os.Looper
 import android.os.PowerManager
 import android.support.v4.media.MediaMetadataCompat
@@ -19,13 +17,16 @@ import android.support.v4.media.session.PlaybackStateCompat
 import android.webkit.WebView
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
+import androidx.media.MediaBrowserServiceCompat
 import androidx.media.app.NotificationCompat.MediaStyle
+import android.support.v4.media.MediaBrowserCompat
+import android.os.Bundle
 import androidx.media.session.MediaButtonReceiver
 import org.json.JSONObject
 import org.json.JSONTokener
 
 /** Mantém o vídeo tocando com a tela bloqueada e mostra os controles na notificação e na tela de bloqueio. */
-class PlaybackService : Service() {
+class PlaybackService : MediaBrowserServiceCompat() {
     private lateinit var session: MediaSessionCompat
     private val main = Handler(Looper.getMainLooper())
     private var wake: PowerManager.WakeLock? = null
@@ -71,6 +72,7 @@ class PlaybackService : Service() {
             })
             isActive = true
         }
+        sessionToken = session.sessionToken
         wake = (getSystemService(Context.POWER_SERVICE) as PowerManager)
             .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "CarTV:playback").apply { setReferenceCounted(false) }
         goForeground()
@@ -83,7 +85,11 @@ class PlaybackService : Service() {
         return START_STICKY
     }
 
-    override fun onBind(intent: Intent?): IBinder? = null
+    // Faz o CarTV aparecer como app de mídia no Android Auto (tocar no player abre no carro, não no celular).
+    override fun onGetRoot(clientPackageName: String, clientUid: Int, rootHints: Bundle?) = BrowserRoot("cartv_root", null)
+
+    override fun onLoadChildren(parentId: String, result: Result<MutableList<MediaBrowserCompat.MediaItem>>) =
+        result.sendResult(mutableListOf())
 
     override fun onDestroy() {
         main.removeCallbacks(poll)
@@ -111,8 +117,11 @@ class PlaybackService : Service() {
     }
 
     private fun goForeground() {
-        ServiceCompat.startForeground(this, ID, notification(),
-            if (Build.VERSION.SDK_INT >= 29) ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK else 0)
+        // Se o Android Auto iniciar o serviço por bind em segundo plano, o Android 12+ pode recusar o primeiro plano.
+        try {
+            ServiceCompat.startForeground(this, ID, notification(),
+                if (Build.VERSION.SDK_INT >= 29) ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK else 0)
+        } catch (_: Exception) { }
     }
 
     private fun notification(): Notification {

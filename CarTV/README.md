@@ -51,6 +51,14 @@ O Diagnóstico mostra o campo "Instalado por". Se não for `com.android.vending`
 - A opção de desenvolvedor "Fontes desconhecidas" vale para apps de **mídia**, notificações e apps estacionados, mas **não** para apps da Car App Library (o CarTV Vídeo).
 - Android 15+ pode rodar apps estacionados direto na central (Activity com CAR_LAUNCHER); hoje só Jogos é suportado. O `CarActivity` é um experimento: o Diagnóstico mostra se a central chega a abri-la.
 
+## Trava de estacionamento: removida
+Por decisão do dono do app, a trava foi removida: o vídeo roda o tempo todo. A responsabilidade pelo uso é do usuário.
+
+## Caminho do CarStream (projeção do Android Auto)
+`ProjectionService` usa o SDK antigo de projeção (o mesmo do CarStream) e abre o YouTube direto na central.
+O README do CarStream diz que o Google bloqueou esse tipo de app em 2018, e o AAAD o instala com a marca de Play Store;
+pode parar de funcionar a qualquer atualização do Android Auto. Uso pessoal, não publicar.
+
 ## Instalar
 1. Baixe `CarTV.apk` em Releases (gerado pelo workflow) e instale no celular.
 2. Android Auto > toque 10x em "Versão" > menu ⋮ > Configurações do desenvolvedor > ative **Fontes desconhecidas**.

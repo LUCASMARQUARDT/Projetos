@@ -42,7 +42,7 @@ object DiagLog {
         sb.append("Instalado por: ${installer ?: "arquivo APK (fora da Play Store)"}\n")
         if (installer != "com.android.vending")
             sb.append("ATENÇÃO: o Android Auto pode esconder o CarTV Vídeo porque o app não foi instalado pela Play Store.\n")
-        sb.append("Trava de estacionado: ${if (ParkingMonitor.allowed) "liberado" else ParkingMonitor.reason}\n\n")
+        sb.append("Trava de estacionado: removida (vídeo sempre liberado)\n\n")
         sb.append(if (lines.isEmpty()) "Nenhum evento do carro registrado ainda." else lines.joinToString("\n"))
         return sb.toString()
     }

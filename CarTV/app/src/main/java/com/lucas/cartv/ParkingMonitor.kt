@@ -40,22 +40,10 @@ object ParkingMonitor {
         rearSeatMode = v; prefs?.edit()?.putBoolean("rearSeatMode", v)?.apply(); notifyChanged()
     }
 
-    val allowed: Boolean
-        get() {
-            if (rearSeatMode) return true
-            val gpsFresh = SystemClock.elapsedRealtime() - gpsTime < GPS_STALE_MS
-            val gpsOk = gpsFresh && (gpsSpeed ?: Float.MAX_VALUE) < STOPPED_MS
-            val carOk = carSpeed?.let { it < 0.3f } ?: true
-            return userConfirmedParked && gpsOk && carOk
-        }
+    /** Trava removida por decisão do usuário: o vídeo fica liberado o tempo todo. */
+    val allowed: Boolean get() = true
 
-    val reason: String
-        get() = when {
-            !userConfirmedParked -> "Confirme no celular que o carro está estacionado."
-            SystemClock.elapsedRealtime() - gpsTime >= GPS_STALE_MS -> "Sem sinal de GPS. Vídeo bloqueado."
-            (gpsSpeed ?: 0f) >= STOPPED_MS || (carSpeed ?: 0f) >= 0.3f -> "Carro em movimento. Vídeo bloqueado."
-            else -> ""
-        }
+    val reason: String get() = ""
 
     fun addListener(l: () -> Unit) { listeners += l }
     fun removeListener(l: () -> Unit) { listeners -= l }

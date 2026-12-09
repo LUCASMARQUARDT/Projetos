@@ -29,7 +29,12 @@ object CarSession {
         val url = "https://m.youtube.com/watch?v=$id"
         if (PlayerHost.carWeb != null) PlayerHost.load(url) else PhoneWeb.get(ctx).loadUrl(url)
         userPaused = false
+        // O YouTube começa vídeos abertos sem toque no mudo; tira o mudo e toca assim que o player existir.
+        val h = android.os.Handler(android.os.Looper.getMainLooper())
+        listOf(1500L, 3000L, 5000L, 8000L, 12000L).forEach { d -> h.postDelayed({ unmute() }, d) }
     }
+
+    private fun unmute() = js("(function(){var v=document.querySelector('video');if(v){v.muted=false;v.volume=1;if(v.paused)v.play();}})()")
 
     private val callback = object : MediaSessionCompat.Callback() {
         override fun onPlayFromMediaId(mediaId: String?, extras: Bundle?) { if (mediaId != null) playVideo(mediaId) }

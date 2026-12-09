@@ -1,0 +1,94 @@
+name: Gerar UnknownAuto (código auditado)
+
+# Compila o UnknownAuto (github.com/GitMag/UnknownAuto, licença MIT) a partir do código-fonte
+# que foi lido e auditado. Cada arquivo e cada biblioteca do Shizuku é conferido por sha256:
+# se qualquer byte for diferente do auditado, o build falha e nada é publicado.
+# A assinatura usa uma chave nova gerada neste build. Só publica quando disparado à mão.
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: ['.github/workflows/build-unknownauto.yml']
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '21' }
+
+      - name: Baixar o código-fonte e conferir o sha256
+        run: |
+          set -e
+          mkdir -p ua/src/com/mag/unknownauto && cd ua
+          B=https://raw.githubusercontent.com/GitMag/UnknownAuto/main
+          cat > SHA256SUMS <<'SUMS'
+          7b3eec2db52e79df2b2ae65a5dbc967522ba767472937a4c9ae835e7557ae346  AndroidManifest.xml
+          c34f6f44974fe8b98294e781a8bef91f3b376b7e6750b81c871797c5676d801d  build.sh
+          a6aefa16f8ed434d5db01cdb87a6b01468f78c9550633967604e1442ca069ad8  src/com/mag/unknownauto/ApkProvider.java
+          c42d41ec3a706a5c7cb887dd0093138e8d0a728c5721239a60174068d53bccd7  src/com/mag/unknownauto/IShellService.aidl
+          3356b8e6c2146b364f97fca36e23a3580782131ce0dc2a0e88792d30fe4b314d  src/com/mag/unknownauto/InstallActivity.java
+          be411ec572c525ce5b03e08090abc11d250321b2e997a344ca9768fd92c0daf3  src/com/mag/unknownauto/Root.java
+          9df73999b028e1fd977d59508605339a0b2c6b2c165be8c592d0be1f3e0956ab  src/com/mag/unknownauto/ShellService.java
+          2e0a2c0e80ad451011b8efd87c323c1805b3c3b924549a66ea747ace966d58a0  src/com/mag/unknownauto/Xapk.java
+          SUMS
+          sed -i 's/^ *//' SHA256SUMS
+          awk '{print $2}' SHA256SUMS | while read f; do curl -fsSL "$B/$f" -o "$f"; done
+          curl -fsSL "$B/LICENSE" -o LICENSE
+          sha256sum -c SHA256SUMS
+
+      - name: Baixar o Shizuku (Maven Central) e conferir o sha256
+        run: |
+          set -e
+          cd ua && mkdir -p libs
+          cat > SHIZUKU256 <<'SUMS'
+          4def9bde498ef8626614c2fc5db9af4749c86f16f6c33e3f5658d35e70bab59b  api
+          b0f18cd9812464ec171c53cac93a819fe411718a3965c311f01eb4de265381b3  provider
+          33fe7191cdd69fcb66d649264f3b0c47acb2f3d6343afc05b98dbbff6f221963  aidl
+          4659642c9339be0a26e9c65bb8648f7ad6d8f4a465f557993ccbc78802381635  shared
+          SUMS
+          sed -i 's/^ *//' SHIZUKU256
+          while read h a; do
+            curl -fsSL "https://repo1.maven.org/maven2/dev/rikka/shizuku/$a/13.1.5/$a-13.1.5.aar" -o "libs/_$a.aar"
+            echo "$h  libs/_$a.aar" | sha256sum -c -
+            (cd libs && unzip -oq "_$a.aar" classes.jar && mv classes.jar "shizuku-$a.jar" && rm -f "_$a.aar")
+          done < SHIZUKU256
+
+      - name: Garantir build-tools 35 e android-35
+        run: |
+          set -e
+          SDK=${ANDROID_HOME:-$ANDROID_SDK_ROOT}
+          yes | "$SDK/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
+          "$SDK/cmdline-tools/latest/bin/sdkmanager" "build-tools;35.0.0" "platforms;android-35" >/dev/null
+          echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
+
+      - name: Compilar (build.sh original, chave nova)
+        working-directory: ua
+        run: sh build.sh
+
+      - name: Mostrar impressão digital do APK
+        working-directory: ua
+        run: |
+          sha256sum unknownauto.apk
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs unknownauto.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: UnknownAuto-apk
+          path: |
+            ua/unknownauto.apk
+            ua/LICENSE
+
+      - name: Publicar release (somente disparo manual)
+        if: github.event_name == 'workflow_dispatch'
+        working-directory: ua
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete unknownauto-audited --yes --cleanup-tag 2>/dev/null || true
+          gh release create unknownauto-audited unknownauto.apk LICENSE \
+            --title "UnknownAuto (compilado do código auditado)" \
+            --notes "UnknownAuto (GitMag, MIT) compilado a partir do fonte conferido por sha256, com as bibliotecas Shizuku 13.1.5 do Maven Central também conferidas. Assinado com chave nova deste build. sha256 do APK: $(sha256sum unknownauto.apk | cut -d' ' -f1)"

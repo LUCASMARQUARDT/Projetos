@@ -15,12 +15,23 @@ object YtScraper {
     private val JS = """
         (function(){
           var seen={}, out=[];
+          function isTime(t){ return /^\d+(:\d{2})+$/.test(t); }
+          function titleOf(a){
+            var n=a;
+            for (var i=0; i<7 && n; i++){
+              n=n.parentElement; if(!n) break;
+              var h=n.querySelector('h3,[class*="headline"],[class*="title"]');
+              if (h){ var t=(h.innerText||'').trim().split('\n')[0]; if(t && !isTime(t)) return t; }
+            }
+            return '';
+          }
           document.querySelectorAll('a[href*="/watch?v="]').forEach(function(a){
             var m=(a.getAttribute('href')||'').match(/[?&]v=([\w-]{11})/);
             if(!m||seen[m[1]])return;
-            var t=(a.getAttribute('aria-label')||a.innerText||'').trim();
-            if(!t)return;
-            seen[m[1]]=1; out.push({id:m[1],title:t.split('\n')[0]});
+            var t=titleOf(a);
+            if(!t){ t=(a.getAttribute('aria-label')||a.innerText||'').trim().split('\n')[0]; }
+            if(!t||isTime(t))return;
+            seen[m[1]]=1; out.push({id:m[1],title:t});
           });
           return JSON.stringify(out.slice(0,30));
         })()

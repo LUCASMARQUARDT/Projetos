@@ -174,15 +174,9 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun settings() {
-        val rear = CheckBox(this).apply { text = "Modo banco de trás (ignora a trava de estacionado)"; isChecked = ParkingMonitor.rearSeatMode }
-        val parked = CheckBox(this).apply { text = "Carro estacionado (freio de mão puxado)"; isChecked = ParkingMonitor.userConfirmedParked }
-        val box = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL; setPadding(dp(24), dp(16), dp(24), dp(8))
-            addView(rear); addView(parked)
-        }
-        AlertDialog.Builder(this).setTitle("Configurações").setView(box)
-            .setPositiveButton("Salvar") { _, _ -> ParkingMonitor.setRearSeatMode(rear.isChecked); ParkingMonitor.setUserConfirmed(parked.isChecked) }
-            .setNegativeButton("Cancelar", null).show()
+        AlertDialog.Builder(this).setTitle("Configurações")
+            .setMessage("A trava de estacionamento foi removida: o vídeo fica liberado o tempo todo, no celular e no carro.")
+            .setPositiveButton("OK", null).show()
     }
 
     private fun enterFullscreen(view: View, cb: WebChromeClient.CustomViewCallback) {

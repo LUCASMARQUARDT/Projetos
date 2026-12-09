@@ -28,6 +28,17 @@
             android:resource="@xml/automotive_app_desc" />
         <meta-data android:name="androidx.car.app.minCarApiLevel" android:value="1" />
 
+        <!-- Caminho do CarStream: projeção do Android Auto (SDK antigo) -->
+        <service
+            android:name=".ProjectionService"
+            android:label="CarTV Projeção"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="com.google.android.gms.car.category.CATEGORY_PROJECTION" />
+            </intent-filter>
+        </service>
+
         <service
             android:name=".CarTvService"
             android:label="CarTV Vídeo"
@@ -57,6 +68,18 @@
                 <action android:name="android.intent.action.MEDIA_BUTTON" />
             </intent-filter>
         </receiver>
+
+        <!-- Experimento: app estacionado no Android Auto 15+ (CAR_LAUNCHER) -->
+        <activity
+            android:name=".CarActivity"
+            android:label="CarTV Tela"
+            android:exported="true"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.CAR_LAUNCHER" />
+            </intent-filter>
+        </activity>
 
         <activity
             android:name=".MainActivity"

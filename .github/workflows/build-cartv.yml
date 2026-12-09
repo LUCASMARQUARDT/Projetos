@@ -20,6 +20,8 @@ jobs:
         with: { distribution: temurin, java-version: '17' }
       - uses: gradle/actions/setup-gradle@v4
         with: { gradle-version: '8.7' }
+      - name: Preparar o SDK de projeção do Android Auto
+        run: bash CarTV/prepare-sdk.sh
       - name: Compilar o APK
         working-directory: CarTV
         run: gradle assembleDebug --no-daemon

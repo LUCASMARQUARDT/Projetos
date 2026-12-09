@@ -15,10 +15,10 @@ import androidx.appcompat.app.AppCompatActivity
  * (no Diagnóstico) se a central chega a abrir a tela. Não é o caminho principal.
  */
 class CarActivity : AppCompatActivity() {
-    private lateinit var overlay: TextView
+    private lateinit var blocker: TextView
     private val gate: () -> Unit = {
-        overlay.visibility = if (ParkingMonitor.allowed) android.view.View.GONE else android.view.View.VISIBLE
-        overlay.text = ParkingMonitor.reason
+        blocker.visibility = if (ParkingMonitor.allowed) android.view.View.GONE else android.view.View.VISIBLE
+        blocker.text = ParkingMonitor.reason
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -28,12 +28,12 @@ class CarActivity : AppCompatActivity() {
         DiagLog.add("CarActivity aberta (display $displayId, ${resources.displayMetrics.widthPixels}x${resources.displayMetrics.heightPixels})")
         ParkingMonitor.start(this)
         val web = KeepAliveWebView(this).also { PlayerHost.configure(it); it.loadUrl(PlayerHost.currentUrl) }
-        overlay = TextView(this).apply {
+        blocker = TextView(this).apply {
             setBackgroundColor(Color.BLACK); setTextColor(Color.WHITE); textSize = 24f; gravity = Gravity.CENTER
         }
         setContentView(FrameLayout(this).apply {
             addView(web, ViewGroup.LayoutParams(-1, -1))
-            addView(overlay, ViewGroup.LayoutParams(-1, -1))
+            addView(blocker, ViewGroup.LayoutParams(-1, -1))
         })
         ParkingMonitor.addListener(gate); gate()
     }

@@ -36,5 +36,5 @@ dependencies {
     implementation("androidx.car.app:app:1.4.0")
     implementation("androidx.media:media:1.7.0")
     // SDK de projeção do Android Auto usado pelo CarStream (caminho experimental, uso pessoal)
-    implementation("com.github.martoreto:aauto-sdk:v4.5")
+    implementation(files("libs/aauto-sdk.aar"))
 }

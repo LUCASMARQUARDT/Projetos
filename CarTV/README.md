@@ -59,6 +59,9 @@ Por decisão do dono do app, a trava foi removida: o vídeo roda o tempo todo. A
 O README do CarStream diz que o Google bloqueou esse tipo de app em 2018, e o AAAD o instala com a marca de Play Store;
 pode parar de funcionar a qualquer atualização do Android Auto. Uso pessoal, não publicar.
 
+## Compilar localmente
+Rode `bash CarTV/prepare-sdk.sh` antes do `gradle assembleDebug` (baixa o SDK de projeção e corrige o ids.xml dele).
+
 ## Instalar
 1. Baixe `CarTV.apk` em Releases (gerado pelo workflow) e instale no celular.
 2. Android Auto > toque 10x em "Versão" > menu ⋮ > Configurações do desenvolvedor > ative **Fontes desconhecidas**.
